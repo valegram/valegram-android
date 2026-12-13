@@ -1555,9 +1555,9 @@ public class ConnectionsManager extends BaseController {
     @Keep
     public static void onIntegrityCheckClassic(final int currentAccount, final int requestToken, final String project, final String nonce) {
         AndroidUtilities.runOnUIThread(() -> {
-            long start = System.currentTimeMillis();
+            /*long start = System.currentTimeMillis();*/
             FileLog.d("account"+currentAccount+": server requests integrity classic check with project = "+project+" nonce = " + nonce);
-            IntegrityManager integrityManager = IntegrityManagerFactory.create(ApplicationLoader.applicationContext);
+            /*IntegrityManager integrityManager = IntegrityManagerFactory.create(ApplicationLoader.applicationContext);
             final long project_id;
             try {
                 project_id = Long.parseLong(project);
@@ -1587,7 +1587,8 @@ public class ConnectionsManager extends BaseController {
                 .addOnFailureListener(e -> {
                     FileLog.e("account"+currentAccount+": integrity check failed to give a token in " + (System.currentTimeMillis() - start) + "ms", e);
                     native_receivedIntegrityCheckClassic(currentAccount, requestToken, nonce, "PLAYINTEGRITY_FAILED_EXCEPTION_" + LoginActivity.errorString(e));
-                });
+                });*/
+            native_receivedIntegrityCheckClassic(currentAccount, requestToken, nonce, "PLAYINTEGRITY_FAILED_EXCEPTION_INTEGRITYSERVICEEXCEPTION_-2:_INTEGRITY_API_ERROR_(-2):_THE_PLAY_STORE_APP_IS_EITHER_NOT_INSTALLED_OR_NOT_THE_OFFICIAL_VERSION.\nASK_THE_USER_TO_INSTALL_AN_OFFICIAL_AND_RECENT_VERSION_OF_PLAY_STORE.\n_(HTTPS://DEVELOPER.ANDROID.COM/GOOGLE/PLAY/INTEGRITY/REFERENCE/COM/GOOGLE/ANDROID/PLAY/CORE/INTEGRITY/MODEL/INTEGRITYERRORCODE.HTML#PLAY_STORE_NOT_FOUND).");
         });
     }
 
