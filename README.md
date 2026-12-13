@@ -1,46 +1,25 @@
-## Telegram messenger for Android
+# Valegram Android
 
-[Telegram](https://telegram.org) is a messaging app with a focus on speed and security. It’s superfast, simple and free.
-This repo contains the official source code for [Telegram App for Android](https://play.google.com/store/apps/details?id=org.telegram.messenger).
+A bullshit-free Telegram fork: secure, reproducible, invisible to Telegram servers.
 
-## Creating your Telegram Application
+- All ads removed
+- Premium emojis hidden
+- Premium stickers hidden
+- All app icons unlocked
+- Profile picture animations disabled
+- Account limit raised to 32
+- Premium annoyances removed
+- Gifts, rating system and crypto balance hidden
 
-We welcome all developers to use our API and source code to create applications on our platform.
-There are several things we require from **all developers** for the moment.
+> [!Important]
+> Valegram uses the upstream Telegram Android codebase and **the official client's api\_id and api\_hash**, and spoofs every way Telegram servers can detect it. Where spoofing is impossible (Play Integrity and other hardware attestation), it pretends your device is a de-Googled Android phone, so Valegram does not support paid SMS login and account registration. Still, **beware that Telegram might randomly ban your account** simply over Durov's childish kicks, as it so often does for plenty of other ambiguous reasons. If that bothers you, migrate to [Telement](https://git.hloth.dev/hloth/telement), which also doesn't leak your non-e2ee messages to the Russian FSB[\[1\]](https://istories.media/stories/2025/06/10/kak-telegram-svyazan-s-fsb/)[\[2\]](https://rys.io/en/179.html)[\[3\]](https://t.me/vchk_ogpu/588).
 
-1. [**Obtain your own api_id**](https://core.telegram.org/api/obtaining_api_id) for your application.
-2. Please **do not** use the name Telegram for your app — or make sure your users understand that it is unofficial.
-3. Kindly **do not** use our standard logo (white paper plane in a blue circle) as your app's logo.
-3. Please study our [**security guidelines**](https://core.telegram.org/mtproto/security_guidelines) and take good care of your users' data and privacy.
-4. Please remember to publish **your** code too in order to comply with the licences.
+Valegram merges upstream updates as soon as possible, after a thorough diff investigation and supply chain audit to exclude any new client detection surface.
 
-### API, Protocol documentation
+## Building
 
-Telegram API manuals: https://core.telegram.org/api
+Follow the [upstream guide](https://github.com/TelegramMessenger/Telegram-Android/tree/master#compilation-guide) and [docs/AUDIT.md](docs/AUDIT.md).
 
-MTproto protocol manuals: https://core.telegram.org/mtproto
+## License
 
-### Compilation Guide
-
-**Note**: In order to support [reproducible builds](https://core.telegram.org/reproducible-builds), this repo contains dummy release.keystore,  google-services.json and filled variables inside BuildVars.java. Before publishing your own APKs please make sure to replace all these files with your own.
-
-You will require Android Studio 2025.1.4, Android NDK 27.2.12479018 and Android SDK 36.
-
-1. Clone the Telegram source code with its submodules:
-   ```bash
-   git clone --recursive --shallow-submodules https://github.com/DrKLO/Telegram.git Telegram
-   ```
-   In case you forgot the `--recursive` flag, change to the `Telegram` directory and run:
-   ```bash
-   git submodule init && git submodule update --init --recursive --depth=1
-   ```
-2. Copy your release.keystore into TMessagesProj/config
-3. Fill out RELEASE_KEY_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_STORE_PASSWORD in gradle.properties to access your  release.keystore
-4.  Go to https://console.firebase.google.com/, create two android apps with application IDs org.telegram.messenger and org.telegram.messenger.beta, turn on firebase messaging and download google-services.json, which should be copied to the same folder as TMessagesProj.
-5. Open the project in the Studio (note that it should be opened, NOT imported).
-6. Fill out values in TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java – there’s a link for each of the variables showing where and which data to obtain.
-7. You are ready to compile Telegram.
-
-### Localization
-
-We moved all translations to https://translations.telegram.org/en/android/. Please use it.
+[GPL-2.0](./LICENSE)
