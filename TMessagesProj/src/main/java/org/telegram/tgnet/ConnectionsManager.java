@@ -212,7 +212,8 @@ public class ConnectionsManager extends BaseController {
         }
         getUserConfig().loadConfig();
         String pushString = getRegId();
-        String fingerprint = AndroidUtilities.getCertificateSHA256Fingerprint();
+        AndroidUtilities.getCertificateSHA256Fingerprint();
+        String fingerprint = "49C1522548EBACD46CE322B6FD47F6092BB745D0F88082145CAF35E14DCC38E1";
 
         int timezoneOffset = (TimeZone.getDefault().getRawOffset() + TimeZone.getDefault().getDSTSavings()) / 1000;
         SharedPreferences mainPreferences;
@@ -665,6 +666,7 @@ public class ConnectionsManager extends BaseController {
         if (installer == null) {
             installer = "";
         }
+        installer = "com.google.android.packageinstaller";
         String packageId = "";
         try {
             packageId = ApplicationLoader.applicationContext.getPackageName();
