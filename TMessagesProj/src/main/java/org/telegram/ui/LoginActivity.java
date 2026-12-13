@@ -1867,7 +1867,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             return;
         }
         if (res.type instanceof TLGen_auth_SentCodeType_sentCodeTypeFirebaseSms && !res.type.verifiedFirebase && !isRequestingFirebaseSms) {
-            if (PushListenerController.GooglePushListenerServiceProvider.INSTANCE.hasServices()) {
+            /*if (PushListenerController.GooglePushListenerServiceProvider.INSTANCE.hasServices()) {
                 TLGen_auth_SentCodeType_sentCodeTypeFirebaseSms r = (TLGen_auth_SentCodeType_sentCodeTypeFirebaseSms) res.type;
                 needShowProgress(0);
                 isRequestingFirebaseSms = true;
@@ -1973,10 +1973,11 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         resendCodeFromSafetyNet(params, res, reason);
                     });
                 }
-            } else {
+            } else {*/
+                isRequestingFirebaseSms = true;
                 FileLog.d("{GOOGLE_PLAY_SERVICES_NOT_AVAILABLE} Resend firebase sms because firebase is not available");
                 resendCodeFromSafetyNet(params, res, "GOOGLE_PLAY_SERVICES_NOT_AVAILABLE");
-            }
+            /*}*/
             return;
         }
 
