@@ -18,7 +18,7 @@ Built once and sent by both tgnet and the Rust engine, which copies the params r
 | `lang_code` / `system_lang_code` / `lang_pack` | app locale / system locale / `android`[^lang]                                                                                                                                                                  |
 | `flags`                                        | **`1024` emulator**, `2` params (always), `1` proxy[^flags]                                                                                                                                                    |
 | `proxy`                                        | MTProto proxy address and port, if set[^proxy]                                                                                                                                                                 |
-| `params.device_token`                          | FCM token / `huawei://<t>` / `__FIREBASE_GENERATING_SINCE_<unix>__` / `__HUAWEI_GENERATING_SINCE_<unix>__` / **`__FIREBASE_FAILED__`** (any non-Telegram cert, §1.5) / **`__NO_GOOGLE_PLAY_SERVICES__`**[^tok] |
+| `params.device_token`                          | FCM token / `huawei://<t>` / `__FIREBASE_GENERATING_SINCE_<unix>__` / `__HUAWEI_GENERATING_SINCE_<unix>__` / **`__FIREBASE_FAILED__`** (any non-Telegram cert, §1.5; Valegram's `.web` builds now obtain a real token, [PUSH.md](PUSH.md)) / **`__NO_GOOGLE_PLAY_SERVICES__`**[^tok] |
 | **`params.data`**                              | **SHA-256 of the APK signing cert** (§1.2)[^data]                                                                                                                                                              |
 | **`params.installer`**                         | install-source package (§1.3)[^inst]                                                                                                                                                                           |
 | `params.package_id`                            | `getPackageName()`[^pkg]                                                                                                                                                                                       |
@@ -79,7 +79,9 @@ Official APK re-signed with the repo dummy key, installed on the emulator, netwo
 
 Same emulator, network and session, minutes apart. Cause: Telegram's Firebase API key evidently accepts only Telegram's package plus signing cert. That makes `device_token` a **second passive signal**, though not fork-specific: any device where FCM fails also sends `__FIREBASE_FAILED__`, and devices without GMS send `__NO_GOOGLE_PLAY_SERVICES__`.
 
-A fork's own Firebase project would yield a real-looking token that Telegram's sender can't push to; that surfaces later, when the server first tries to push. Untested: whether Telegram resolves tokens to `appSigner` via Google's Instance ID API.
+A fork's own Firebase project would yield a real-looking token that Telegram's sender can't push to; that surfaces later, when the server first tries to push.
+
+**Worked around in Valegram's `.web` builds (2026-12-14).** Firebase is initialized with a context that reports the official certificate for this package, keeping upstream's project and API key, so the installations call returns 200 and `device_token` carries a real FCM token. That removes the `__FIREBASE_FAILED__` signal, but not every trace of the signer: Play services mints the token out of process under the APK's real certificate, so the token is bound at Google to the fork's key. Telegram could see that only by resolving the token to its `appSigner` through Google's Instance ID API, which no longer documents that field and shuts down on 2027-09-29 — untested either way. Mechanism, measurements and limits: [PUSH.md](PUSH.md).
 
 ### 1.6 Server-side classification
 
@@ -323,9 +325,9 @@ No traps, self-reporting or attestation anywhere. Telemetry-like paths: media3 M
 ## 9. Consequences for a self-signed fork
 
 - **`params.data`** changes with any non-Telegram key. Only spoofing Telegram's hash hides it, and a server-requested Play Integrity verdict still exposes the real cert.
-- **Breaks with your own key:** passkeys and telegram.org App Links (`assetlinks.json` pins `49C1…`), SMS Retriever autofill, Firebase phone verification, push (§1.5), and the updater (an official APK won't install over a fork). Set `SUPPORTS_PASSKEYS`/`SUPPORTS_FPNV=false`.[^sup]
+- **Breaks with your own key:** passkeys and telegram.org App Links (`assetlinks.json` pins `49C1…`), SMS Retriever autofill, Firebase phone verification, push (§1.5, worked around for `.web`: [PUSH.md](PUSH.md)), and the updater (an official APK won't install over a fork). Set `SUPPORTS_PASSKEYS`/`SUPPORTS_FPNV=false`.[^sup]
 - **`installer`:** matches the official value if users install and update through the system package installer (§1.3).
-- **New `applicationId`:** needs its own `google-services.json`, and Telegram can't push to that project either. Keeping `org.telegram.messenger.web` makes FCM registration under Telegram's sender fail with your cert (§1.5).
+- **New `applicationId`:** needs its own `google-services.json`, and Telegram can't push to that project either. Keeping `org.telegram.messenger.web` makes FCM registration under Telegram's sender fail with your cert (§1.5), unless Firebase is shown the official one ([PUSH.md](PUSH.md)).
 - **Own `api_id`:** the README asks for one,[^readme] but it self-identifies the fork (§1.1).
 - **License:** tinyasr is GPL-3.0+ and tinylid is unlicensed at `5fea3f0`, so the APK is effectively GPLv3.
 - **Removing opaque code:** drop or stub the Maven SDKs and `DynamiteModule` users; replace ML Kit language-id; drop the `.aar`; rebuild the Rust archives from a fixed path; set `setUsePlatformDiagnostics(false)`; pin a hash for downloaded speech models.

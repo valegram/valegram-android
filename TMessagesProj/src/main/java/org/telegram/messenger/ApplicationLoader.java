@@ -82,6 +82,12 @@ public class ApplicationLoader extends Application {
     @Override
     protected void attachBaseContext(Context base) {
         super.attachBaseContext(base);
+        // Firebase has to be initialized under the official signing identity, and before
+        // FirebaseInitProvider claims the default app with the real one. The widget engine's
+        // isolated process has no push and no providers.
+        if (!org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()) {
+            org.telegram.messenger.fork.PushFirebase.initialize(this);
+        }
     }
 
     public static ILocationServiceProvider getLocationServiceProvider() {
