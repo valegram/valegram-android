@@ -1712,7 +1712,7 @@ public class EmojiPacksAlert extends BottomSheet implements NotificationCenter.N
             }
 
             if (premium && unlockButtonView != null && !UserConfig.getInstance(currentAccount).isPremium()) {
-                unlockButtonView.setVisibility(VISIBLE);
+                unlockButtonView.setVisibility(INVISIBLE);
                 if (addButtonView != null) {
                     addButtonView.setVisibility(GONE);
                 }

@@ -766,7 +766,7 @@ public class StickerSetCell extends FrameLayout implements Theme.Colorable {
                 }
                 cell.updateButtonState(
                     unlock ? (
-                        installed && !set.set.official ? StickerSetCell.BUTTON_STATE_LOCKED_RESTORE : StickerSetCell.BUTTON_STATE_LOCKED
+                        StickerSetCell.BUTTON_STATE_EMPTY
                     ) : (
                         installed ? StickerSetCell.BUTTON_STATE_REMOVE : StickerSetCell.BUTTON_STATE_ADD
                     ),
