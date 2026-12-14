@@ -117,7 +117,7 @@ public class SetupEmojiStatusSheet {
             .setMessage(message)
             .setPositiveButton(LocaleController.getString(R.string.BotEmojiStatusConfirm), (dialogInterface, i) -> {
                 if (!UserConfig.getInstance(currentAccount).isPremium()) {
-                    new PremiumFeatureBottomSheet(new BaseFragment() {
+                    if (false) new PremiumFeatureBottomSheet(new BaseFragment() {
                         @Override
                         public int getCurrentAccount() {
                             return currentAccount;
@@ -215,7 +215,7 @@ public class SetupEmojiStatusSheet {
             .setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.BotEmojiStatusPermissionRequest, UserObject.getUserName(bot), UserObject.getUserName(bot))))
             .setPositiveButton(LocaleController.getString(R.string.BotEmojiStatusPermissionAllow), (dialogInterface, i) -> {
                 if (!UserConfig.getInstance(currentAccount).isPremium()) {
-                    new PremiumFeatureBottomSheet(new BaseFragment() {
+                    if (false) new PremiumFeatureBottomSheet(new BaseFragment() {
                         @Override
                         public int getCurrentAccount() {
                             return currentAccount;
