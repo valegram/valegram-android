@@ -2583,7 +2583,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         int top = list.getPaddingTop(), bottom = list.getHeight() - list.getPaddingBottom();
         for (int i = 0; i < list.getChildCount(); i++) {
             View child = list.getChildAt(i);
-            if (!(child instanceof FeedAdCell) || child.getHeight() <= 0 || ((FeedAdCell) child).isScrimHidden()) continue;
+            if (!(child instanceof FeedAdCell) || false && child.getHeight() <= 0 || ((FeedAdCell) child).isScrimHidden()) continue;
             int visible = Math.min(bottom, child.getBottom()) - Math.max(top, child.getTop());
             if (visible * 2 >= child.getHeight()) queue.markViewed(((FeedAdCell) child).getAd());
         }

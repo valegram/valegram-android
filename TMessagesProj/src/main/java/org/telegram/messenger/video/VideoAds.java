@@ -348,6 +348,7 @@ public static VideoAds make(
         });
 
         final Bulletin thisBulletin = bulletin = bulletinFactory.create(layout, ad.max_display_duration * 1000);
+        if (layout.getParent() instanceof View) ((View) layout.getParent()).setVisibility(View.INVISIBLE);
         bulletin.setCanHide(bulletin.setCanHideOnShow = false);
         Runnable canHideCallback = () -> {
             if (bulletin != null && bulletin == thisBulletin) {

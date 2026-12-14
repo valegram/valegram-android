@@ -208,6 +208,7 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
     }
 
     public void setAd(TLRPC.TL_sponsoredPeer sponsoredPeer) {
+        if ((ad == null) != (sponsoredPeer == null)) requestLayout();
         ad = sponsoredPeer;
     }
 
@@ -393,7 +394,7 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
         if (checkBox != null) {
             checkBox.measure(MeasureSpec.makeMeasureSpec(dp(24), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(24), MeasureSpec.EXACTLY));
         }
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), callCellStyle ? dp(56) : (dp(60) + (useSeparator ? 1 : 0)));
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), ad != null ? 0 : callCellStyle ? dp(56) : (dp(60) + (useSeparator ? 1 : 0)));
     }
 
     @Override
@@ -962,7 +963,7 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (user == null && chat == null && encryptedChat == null && contact == null) {
+        if (ad != null || user == null && chat == null && encryptedChat == null && contact == null) {
             return;
         }
 
@@ -1209,6 +1210,7 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (ad != null) return true;
         if (openBot && onOpenButtonClick != null && user != null) {
             final boolean hit = openButtonRect.contains(event.getX(), event.getY());
             if (event.getAction() == MotionEvent.ACTION_DOWN || event.getAction() == MotionEvent.ACTION_MOVE) {

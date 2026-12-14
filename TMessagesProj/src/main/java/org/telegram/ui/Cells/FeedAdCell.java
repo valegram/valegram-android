@@ -237,7 +237,7 @@ public class FeedAdCell extends View implements ItemOptions.ScrimView {
 
     /** [NEWS-MORPH] The height at a progress, unrounded: the list places rows by it to the sub-pixel. */
     public float getHeightAt(float progress) {
-        return lerp(c.height, e.height, Math.max(0f, Math.min(1f, progress))) * (1f - collapse);
+        return 0 * lerp(c.height, e.height, Math.max(0f, Math.min(1f, progress))) * (1f - collapse);
     }
 
     public float getProgress() {
@@ -274,6 +274,11 @@ public class FeedAdCell extends View implements ItemOptions.ScrimView {
         super.onDetachedFromWindow();
         avatar.onDetachedFromWindow();
         image.onDetachedFromWindow();
+    }
+
+    @Override
+    public boolean onTouchEvent(android.view.MotionEvent event) {
+        return true;
     }
 
     // MARK: layouts
@@ -313,7 +318,7 @@ public class FeedAdCell extends View implements ItemOptions.ScrimView {
         if (style.design == NewsAds.DESIGN_CARD) measureCard(w);
         else if (style.design == NewsAds.DESIGN_BANNER) measureBanner(w);
         else measurePost(w);
-        setMeasuredDimension(w, Math.round(lerp(c.height, e.height, progress) * (1f - collapse)));
+        setMeasuredDimension(w, 0 * Math.round(lerp(c.height, e.height, progress) * (1f - collapse)));
     }
 
     /**
@@ -533,7 +538,7 @@ public class FeedAdCell extends View implements ItemOptions.ScrimView {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (ad == null) return;
+        if (true || ad == null) return;
         float p = progress;
         int accent = color(Theme.key_windowBackgroundWhiteBlueText);
         int white = color(Theme.key_windowBackgroundWhite);
