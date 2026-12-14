@@ -6138,7 +6138,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     .show();
             });
         } else if (isPremiumChristmasHintVisible()) {
-            dialogsHintCellVisible = true;
+            dialogsHintCellVisible = false;
             dialogsHintCell.setOnClickListener(v -> GiftRecipientSheet.open());
             dialogsHintCell.setText(Emoji.replaceEmoji(AndroidUtilities.replaceSingleTag(
                     LocaleController.getString(R.string.GiftPremiumEventAdsTitle),
@@ -6155,7 +6155,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         .show();
             });
         } else if (isPremiumRestoreHintVisible()) {
-            dialogsHintCellVisible = true;
+            dialogsHintCellVisible = false;
             dialogsHintCell.setOnClickListener(v -> {
                 presentFragment(new PremiumPreviewFragment("dialogs_hint").setSelectAnnualByDefault());
                 AndroidUtilities.runOnUIThread(() -> {
@@ -6173,7 +6173,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     LocaleController.getString(R.string.RestorePremiumHintMessage)
             );
         } else if (isPremiumHintVisible()) {
-            dialogsHintCellVisible = true;
+            dialogsHintCellVisible = false;
             dialogsHintCell.setOnClickListener(v -> {
                 presentFragment(new PremiumPreviewFragment("dialogs_hint").setSelectAnnualByDefault());
                 AndroidUtilities.runOnUIThread(() -> {

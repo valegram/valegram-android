@@ -207,7 +207,7 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
             closeable[0] = false;
             return true;
         }
-        if ("PREMIUM_SMSJOBS".equals(suggestion) && SMSJobController.getInstance(UserConfig.selectedAccount).currentState != SMSJobController.STATE_JOINED) {
+        if (false && "PREMIUM_SMSJOBS".equals(suggestion) && SMSJobController.getInstance(UserConfig.selectedAccount).currentState != SMSJobController.STATE_JOINED) {
             output[0] = LocaleController.getString(R.string.SmsJobsPremiumHintTitle);
             output[1] = LocaleController.getString(R.string.SmsJobsPremiumHintMessage);
             closeable[0] = true;
