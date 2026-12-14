@@ -93,6 +93,7 @@ public abstract class ChatButtonCardActionCell extends ChatCardActionCell {
     @Override
     protected void bindCard(@NonNull MessageObject messageObject, boolean ownKind, boolean messageIdChanged) {
         imageReceiver.setAutoRepeatCount(0);
+        imageReceiver.setAllowStartAnimation(true);
         imageReceiver.clearDecorators();
         super.bindCard(messageObject, ownKind, messageIdChanged);
         final ButtonCardActionLayout card = shownCard();

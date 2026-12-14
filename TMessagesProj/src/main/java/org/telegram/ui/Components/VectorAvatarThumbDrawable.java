@@ -57,7 +57,7 @@ public class VectorAvatarThumbDrawable extends Drawable implements AnimatedEmoji
             TLRPC.TL_videoSizeEmojiMarkup emojiMarkup = (TLRPC.TL_videoSizeEmojiMarkup) vectorImageMarkup;
             int cacheType = AnimatedEmojiDrawable.STANDARD_LOTTIE_FRAME;
             if (type == TYPE_SMALL && isPremiumUser) {
-                cacheType = AnimatedEmojiDrawable.CACHE_TYPE_EMOJI_STATUS;
+                cacheType = AnimatedEmojiDrawable.CACHE_TYPE_SAVED_REACTION;
             } else if (type == TYPE_PROFILE) {
                 cacheType = AnimatedEmojiDrawable.CACHE_TYPE_AVATAR_CONSTRUCTOR_PREVIEW2;
             }
@@ -75,6 +75,8 @@ public class VectorAvatarThumbDrawable extends Drawable implements AnimatedEmoji
             imageReceiver.setInvalidateAll(true);
             if (type == TYPE_SMALL) {
                 imageReceiver.setAutoRepeatCount(2);
+                imageReceiver.setAllowStartLottieAnimation(false);
+                imageReceiver.setAllowStartAnimation(false);
             }
             setImage();
         }
