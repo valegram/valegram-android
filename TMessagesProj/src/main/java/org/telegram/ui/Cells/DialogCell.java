@@ -1065,6 +1065,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     }
 
     private int computeHeight() {
+        if (isDialogCell && dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT && MessagesController.getInstance(currentAccount).isPromoDialog(currentDialogId, true) && MessagesController.getInstance(currentAccount).promoDialogType == MessagesController.PROMO_TYPE_PROXY) {
+            return 0;
+        }
         int height;
         if (isForumCell() && !isTransitionSupport && !collapsed) {
             height = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 86 : 91);
@@ -3803,7 +3806,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
        // if (invalidate) {
             invalidate();
        // }
-        if (isForumCell() != oldIsForumCell) {
+        if (isForumCell() != oldIsForumCell || getMeasuredWidth() > 0 && (getMeasuredHeight() == 0) != (computeHeight() == 0)) {
             requestLayout = true;
         }
         if (rebuildLayout) {
@@ -3864,6 +3867,14 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     private GradientDrawable archiveFadeGradientDrawable;
     private int archiveFadeGradientDrawableColor;
+
+    @Override
+    public void draw(Canvas canvas) {
+        if (getMeasuredHeight() == 0) {
+            return;
+        }
+        super.draw(canvas);
+    }
 
     @SuppressLint("DrawAllocation")
     @Override
