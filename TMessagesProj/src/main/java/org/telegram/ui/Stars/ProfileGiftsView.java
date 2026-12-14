@@ -65,7 +65,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     /** The drops need Android 13+ and a GPU of the high class: their shaders cost too much on the others. */
     private static boolean bubblesSupported() {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_HIGH;
+        return false && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_HIGH;
     }
     /** The bubble, in dp: its radius, the width of its glow, the gift in it. */
     private static final float BUBBLE_RADIUS = 21, BUBBLE_GLOW = 10, BUBBLE_GIFT = 26;
@@ -614,6 +614,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        if (true) return;
         if (bubbles) {
             layoutBubbles();
             drawBubbles(canvas, false);

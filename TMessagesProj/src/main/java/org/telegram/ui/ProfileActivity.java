@@ -8704,7 +8704,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private void checkStarRatingVisible() {
         if (ratingView != null) {
-            ratingView.setVisibility(!mediaHeaderVisible && isStarRatingVisible1);
+            ratingView.setVisibility(false && !mediaHeaderVisible && isStarRatingVisible1);
         }
     }
 
@@ -11840,7 +11840,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (hasBalance) {
                 balanceView.setBalance(userInfo.wallet_card.totalBalance());
             }
-            balanceView.setVisibility(hasBalance ? View.VISIBLE : View.GONE);
+            balanceView.setVisibility(false && hasBalance ? View.VISIBLE : View.GONE);
             musicView.invalidate();
             balanceView.invalidate();
         }
@@ -12140,7 +12140,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         fallbackImage.setImage(ImageLocation.getForPhoto(smallSize, getUserInfo().fallback_photo), "50_50", (Drawable) null, 0, null, UserConfig.getInstance(currentAccount).getCurrentUser(), 0);
                     }
                 } else {
-                    if (userInfo != null && userInfo.stars_rating != null && userInfo.stars_rating.stars < 0) {
+                    if (false && userInfo != null && userInfo.stars_rating != null && userInfo.stars_rating.stars < 0) {
                         newString2 = getString(R.string.StarRatingLevelNegative).toLowerCase(Locale.ROOT);
                     } else {
                         newString2 = LocaleController.getString(R.string.Online);
@@ -12297,7 +12297,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (userId == UserConfig.getInstance(currentAccount).clientUserId) {
                 if (hasFallbackPhoto) {
                     // the status is hidden over the fallback photo, which the description explains
-                    if (userInfo != null && userInfo.stars_rating != null && userInfo.stars_rating.stars < 0) {
+                    if (false && userInfo != null && userInfo.stars_rating != null && userInfo.stars_rating.stars < 0) {
                         newString2 = getString(R.string.StarRatingLevelNegative).toLowerCase(Locale.ROOT);
                     } else {
                         newString2 = LocaleController.getString(R.string.Online);
@@ -12834,7 +12834,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         giftAction = true;
                     }
                     if (getMessagesController().config.walletAvailable.get() && !MessagesController.isSupportUser(user) && !UserObject.isService(user.id)) {
-                        otherItem.addSubItem(send_money, R.drawable.ic_gram, LocaleController.getString(R.string.WalletSendMoney));
+                        if (false) otherItem.addSubItem(send_money, R.drawable.ic_gram, LocaleController.getString(R.string.WalletSendMoney));
                     }
                     otherItem.addSubItem(start_secret_chat, R.drawable.msg_secret, LocaleController.getString(R.string.StartEncryptedChat));
                     otherItem.setSubItemShown(start_secret_chat, DialogObject.isEmpty(getMessagesController().isUserContactBlocked(userId)));
@@ -17241,7 +17241,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (collectibleHint != null) {
             collectibleHint.hide();
         }
-        if (status != null && !TextUtils.isEmpty(status.slug)) {
+        if (false && status != null && !TextUtils.isEmpty(status.slug)) {
             collectibleHintVisible = null;
             collectibleHint = new HintView2(getContext(), HintView2.DIRECTION_BOTTOM);
             collectibleHintBackgroundColor = Theme.blendOver(status.center_color | 0xFF000000, Theme.multAlpha(status.pattern_color | 0xFF000000, .5f));
