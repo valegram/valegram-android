@@ -2386,7 +2386,7 @@ public class MediaDataController extends BaseController {
                         featuredStickerSets[emoji ? 1 : 0] = stickerSetsNew;
                         loadFeaturedHash[emoji ? 1 : 0] = hash;
                         loadFeaturedDate[emoji ? 1 : 0] = date;
-                        loadFeaturedPremium = premium;
+                        if (!emoji) loadFeaturedPremium = premium;
                         loadStickers(emoji ? TYPE_FEATURED_EMOJIPACKS : TYPE_FEATURED, true, false);
                         getNotificationCenter().postNotificationName(emoji ? NotificationCenter.featuredEmojiDidLoad : NotificationCenter.featuredStickersDidLoad);
                     });

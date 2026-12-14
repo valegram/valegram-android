@@ -844,7 +844,7 @@ public class EmojiAnimationsOverlay implements NotificationCenter.NotificationCe
         }
         StickerSetBulletinLayout layout = new StickerSetBulletinLayout(contentLayout.getContext(), null, StickerSetBulletinLayout.TYPE_EMPTY, messageObject.getDocument(), chatActivity.getResourceProvider());
         layout.titleTextView.setText(stickerSet.set.title);
-        layout.subtitleTextView.setText(LocaleController.getString(R.string.PremiumStickerTooltip));
+        layout.subtitleTextView.setVisibility(View.GONE);
 
         Bulletin.UndoButton viewButton = new Bulletin.UndoButton(chatActivity.getParentActivity(), true, chatActivity.getResourceProvider());
         layout.setButton(viewButton);
