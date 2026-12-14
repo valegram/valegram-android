@@ -2916,7 +2916,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                             int accountId = Utilities.parseInt(cursor.getString(cursor.getColumnIndex(ContactsContract.RawContacts.ACCOUNT_NAME)));
                                             for (int a = -1; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                                                 int i = a == -1 ? intentAccount[0] : a;
-                                                if ((a == -1 && MessagesStorage.getInstance(i).containsLocalDialog(userId)) || UserConfig.getInstance(i).getClientUserId() == accountId) {
+                                                if ((a == -1 && MessagesStorage.getInstance(i).containsLocalDialog(userId)) || UserConfig.isAccountSlotUsed(i) && UserConfig.getInstance(i).getClientUserId() == accountId) {
                                                     intentAccount[0] = i;
                                                     switchToAccount(intentAccount[0], true);
                                                     break;

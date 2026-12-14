@@ -56,6 +56,7 @@ public class NewsHints {
     /** Every account's hints and cards show again; an open News rebuilds its feeds to show them now. */
     public static void resetAll() {
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (!UserConfig.isAccountSlotUsed(a)) continue;
             prefs(a).edit().remove(ARCHIVE).remove(FOLDERS).remove(TRANSLATE).remove(PINCH).apply();
             final int account = a;
             AndroidUtilities.runOnUIThread(() -> NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.newsSettingsUpdated));

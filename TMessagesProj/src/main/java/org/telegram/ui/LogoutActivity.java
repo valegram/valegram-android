@@ -134,7 +134,7 @@ public class LogoutActivity extends BaseFragment {
             if (position == addAccountRow) {
                 int freeAccounts = 0;
                 Integer availableAccount = null;
-                for (int a = UserConfig.MAX_ACCOUNT_COUNT - 1; a >= 0; a--) {
+                for (int a = UserConfig.getNewAccountSlotsCount() - 1; a >= 0; a--) {
                     if (!UserConfig.getInstance(a).isClientActivated()) {
                         freeAccounts++;
                         if (availableAccount == null) {

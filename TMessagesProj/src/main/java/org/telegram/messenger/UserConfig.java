@@ -25,8 +25,9 @@ import java.util.Arrays;
 public class UserConfig extends BaseController {
 
     public static int selectedAccount;
-    public final static int MAX_ACCOUNT_DEFAULT_COUNT = 3;
-    public final static int MAX_ACCOUNT_COUNT = 4;
+    public final static int UPSTREAM_ACCOUNT_COUNT = 4;
+    public final static int MAX_ACCOUNT_DEFAULT_COUNT = 32;
+    public final static int MAX_ACCOUNT_COUNT = 32;
 
     private final Object sync = new Object();
     private volatile boolean configLoaded;
@@ -107,6 +108,19 @@ public class UserConfig extends BaseController {
             }
         }
         return count;
+    }
+
+    public static boolean isAccountSlotUsed(int num) {
+        return num < UPSTREAM_ACCOUNT_COUNT || getInstance(num).isConfigLoaded();
+    }
+
+    public static int getNewAccountSlotsCount() {
+        for (int a = 0; a < MAX_ACCOUNT_COUNT; a++) {
+            if (!getInstance(a).isClientActivated()) {
+                return Math.max(a + 1, UPSTREAM_ACCOUNT_COUNT);
+            }
+        }
+        return MAX_ACCOUNT_COUNT;
     }
 
     public UserConfig(int instance) {

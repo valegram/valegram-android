@@ -18,6 +18,7 @@
 #include <zlib.h>
 #include <memory>
 #include <string>
+#include <utility>
 #include <cinttypes>
 #include "ConnectionsManager.h"
 #include "EngineHost.h"
@@ -137,25 +138,20 @@ ConnectionsManager::~ConnectionsManager() {
     pthread_mutex_destroy(&mutex);
 }
 
+template<size_t N>
+static ConnectionsManager &getInstanceAt() {
+    static ConnectionsManager instance(N);
+    return instance;
+}
+
+template<size_t... N>
+static ConnectionsManager &getInstanceIn(int32_t instanceNum, std::index_sequence<N...>) {
+    static ConnectionsManager &(*const getters[])() = {getInstanceAt<N>...};
+    return getters[instanceNum >= 0 && instanceNum < MAX_ACCOUNT_COUNT ? instanceNum : MAX_ACCOUNT_COUNT - 1]();
+}
+
 ConnectionsManager& ConnectionsManager::getInstance(int32_t instanceNum) {
-    switch (instanceNum) {
-        case 0:
-            static ConnectionsManager instance0(0);
-            return instance0;
-        case 1:
-            static ConnectionsManager instance1(1);
-            return instance1;
-        case 2:
-            static ConnectionsManager instance2(2);
-            return instance2;
-        case 3:
-            static ConnectionsManager instance3(3);
-            return instance3;
-        case 4:
-        default:
-            static ConnectionsManager instance4(4);
-            return instance4;
-    }
+    return getInstanceIn(instanceNum, std::make_index_sequence<MAX_ACCOUNT_COUNT>());
 }
 
 int ConnectionsManager::callEvents(int64_t now) {

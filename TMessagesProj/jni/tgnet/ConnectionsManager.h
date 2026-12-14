@@ -304,7 +304,7 @@ private:
     std::vector<Datacenter *> unauthorizedDatacenters;
     NativeByteBuffer *sizeCalculator;
 
-    ConnectiosManagerDelegate *delegate;
+    static inline ConnectiosManagerDelegate *delegate = nullptr;
 
     bool rustEngineRequested = false;
     bool engineMode = false;

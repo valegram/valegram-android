@@ -431,7 +431,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
             for (int i = 0; i < accountNumbers.size(); ++i) {
                 items.add(SettingsActivity.AccountCell.Factory.of(i, accountNumbers.get(i)));
             }
-            if (!UserConfig.hasPremiumOnAccounts()) {
+            if (false && !UserConfig.hasPremiumOnAccounts()) {
                 final int moreAccounts = Math.max(0, UserConfig.getMaxAccountCount() - UserConfig.getActivatedAccountsCount());
                 items.add(UItem.asShadow(
                     TextUtils.concat(
@@ -473,7 +473,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
         if (item.id == BUTTON_ADD_ACCOUNT) {
             int freeAccounts = 0;
             Integer availableAccount = null;
-            for (int a = UserConfig.MAX_ACCOUNT_COUNT - 1; a >= 0; a--) {
+            for (int a = UserConfig.getNewAccountSlotsCount() - 1; a >= 0; a--) {
                 if (!UserConfig.getInstance(a).isClientActivated()) {
                     freeAccounts++;
                     if (availableAccount == null) {

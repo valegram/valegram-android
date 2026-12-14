@@ -32,6 +32,7 @@ public class SMSJobsNotification extends Service {
     public static boolean check() {
         boolean shown = false;
         for (int i = 0; i < UserConfig.MAX_ACCOUNT_COUNT; ++i) {
+            if (!UserConfig.isAccountSlotUsed(i)) continue;
             shown = check(i) || shown;
         }
         return shown;
