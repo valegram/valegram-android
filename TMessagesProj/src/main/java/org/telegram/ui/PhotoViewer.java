@@ -2196,7 +2196,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     // and above a bulletin shown over the video (the video's ad), also while it slides in and out
                     for (int i = 0; i < containerView.getChildCount(); ++i) {
                         final View child = containerView.getChildAt(i);
-                        if (!(child instanceof ViewGroup) || ((ViewGroup) child).getChildCount() <= 0) continue;
+                        if (!(child instanceof ViewGroup) || child.getVisibility() != View.VISIBLE || ((ViewGroup) child).getChildCount() <= 0) continue;
                         final View bulletinLayout = ((ViewGroup) child).getChildAt(0);
                         if (!(bulletinLayout instanceof Bulletin.Layout) || ((Bulletin.Layout) bulletinLayout).top || bulletinLayout.getVisibility() != View.VISIBLE || bulletinLayout.getHeight() <= 0) continue;
                         final float bulletinTop = child.getY() + bulletinLayout.getY();
