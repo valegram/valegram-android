@@ -13656,7 +13656,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             ApplicationLoader.applicationLoaderInstance.addItemOptions(io);
         }
         if (getMessagesController().config.walletAvailable.get()) {
-            io.add(R.drawable.ic_gram, LocaleController.getString(R.string.WalletAttachMoney), () -> {
+            if (false) io.add(R.drawable.ic_gram, LocaleController.getString(R.string.WalletAttachMoney), () -> {
                 presentFragment(new WalletActivity());
             });
         } else {

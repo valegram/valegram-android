@@ -497,6 +497,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        if (true) return;
         if (bubbles) {
             layoutBubbles();
             drawBubbles(canvas, false);
