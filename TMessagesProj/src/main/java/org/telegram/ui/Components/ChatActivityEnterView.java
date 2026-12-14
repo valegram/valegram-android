@@ -15672,7 +15672,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         final TLRPC.UserFull myUserInfo = MessagesController.getInstance(currentAccount).getUserFull(UserConfig.getInstance(currentAccount).getClientUserId());
         final TLRPC.User user = getParentFragment() == null ? null : getParentFragment().getCurrentUser();
         final boolean visible =
-            !MessagesController.getInstance(currentAccount).premiumPurchaseBlocked() &&
+            BirthdayController.isToday(userInfo) && !MessagesController.getInstance(currentAccount).premiumPurchaseBlocked() &&
             getParentFragment() != null && user != null &&
             !BuildVars.IS_BILLING_UNAVAILABLE &&
             (!UserObject.isUserSelf(user) || myUserInfo != null && myUserInfo.display_gifts_button) &&

@@ -1654,6 +1654,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
     }
 
     private boolean shouldHideButton(int page) {
+        if ((page == 0 || !collections.isMine()) && !canSwitchNotify()) return true;
         if (page == 0) return false;
         final int index = page - 1;
         if (index < 0 || index >= collections.getCollections().size()) return true;

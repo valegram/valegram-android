@@ -2516,7 +2516,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                 final String finalLinkName = widget_link_name;
 
                 if (!MessagesController.getInstance(currentAccount).storiesEnabled()) {
-                    new PremiumFeatureBottomSheet(new BaseFragment() {
+                    if (false) new PremiumFeatureBottomSheet(new BaseFragment() {
                         { this.currentAccount = BotWebViewContainer.this.currentAccount; }
                         @Override
                         public Dialog showDialog(Dialog dialog) {

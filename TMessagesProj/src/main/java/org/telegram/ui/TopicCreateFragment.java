@@ -554,7 +554,7 @@ public class TopicCreateFragment extends BaseFragment {
 
         if (!free && docId != 0 && !getUserConfig().isPremium()) {
             TLRPC.Document emoji = AnimatedEmojiDrawable.findDocument(currentAccount, documentId);
-            if (emoji != null) {
+            if (false && emoji != null) {
                 BulletinFactory.of(this)
                         .createEmojiBulletin(
                                 emoji,
