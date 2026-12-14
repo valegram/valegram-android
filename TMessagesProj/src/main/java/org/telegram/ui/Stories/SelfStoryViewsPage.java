@@ -978,7 +978,7 @@ public class SelfStoryViewsPage extends FrameLayout implements Theme.Colorable, 
                         emptyView.title.setVisibility(View.GONE);
                         SpannableStringBuilder spannableStringBuilder = new SpannableStringBuilder();
                         spannableStringBuilder.append(AndroidUtilities.replaceTags(LocaleController.getString(R.string.ExpiredViewsStub)));
-                        if (!MessagesController.getInstance(currentAccount).premiumFeaturesBlocked()) {
+                        if (false && !MessagesController.getInstance(currentAccount).premiumFeaturesBlocked()) {
                             spannableStringBuilder.append("\n\n");
                             spannableStringBuilder.append(AndroidUtilities.replaceSingleTag(LocaleController.getString(R.string.ExpiredViewsStubPremiumDescription), SelfStoryViewsPage.this::showPremiumAlert));
                             emptyView.createButtonLayout(LocaleController.getString(R.string.LearnMore), SelfStoryViewsPage.this::showPremiumAlert);
@@ -1128,7 +1128,7 @@ public class SelfStoryViewsPage extends FrameLayout implements Theme.Colorable, 
                             items.add(new Item(FLICKER_LOADING_ITEM));
                         }
                     } else if (model != null && model.showReactionOnly) {
-                        items.add(new Item(SUBSCRIBE_TO_PREMIUM_TEXT_HINT));
+                        if (false) items.add(new Item(SUBSCRIBE_TO_PREMIUM_TEXT_HINT));
                     } else if (model != null && model.getCount() < model.totalCount && TextUtils.isEmpty(model.state.searchQuery) && !model.state.contactsOnly) {
                         items.add(new Item(SERVER_CANT_RETURN_TEXT_HINT));
                     }

@@ -164,7 +164,7 @@ public class MessagePrivateSeenView extends FrameLayout {
                 } else if ("YOUR_PRIVACY_RESTRICTED".equals(err.text)) {
                     isPremiumLocked = true;
                     valueTextView.setText(LocaleController.getString(R.string.PmRead));
-                    premiumTextView.setText(LocaleController.getString(R.string.PmReadShowWhen));
+                    premiumTextView.setVisibility(View.GONE);
                 } else {
                     valueTextView.setText(LocaleController.getString("UnknownError"));
                     premiumTextView.setVisibility(View.GONE);
@@ -178,7 +178,7 @@ public class MessagePrivateSeenView extends FrameLayout {
             valueLayout.animate().alpha(1f).setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).setDuration(320).start();
             loadingView.animate().alpha(0f).setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).setDuration(320).start();
 
-            if (isPremiumLocked) {
+            if (false && isPremiumLocked) {
                 ThemeBind.selectorBackground(this, Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider), 6, 0), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
                 setOnClickListener(v -> showSheet(getContext(), currentAccount, dialogId, false, dismiss, this::request, resourcesProvider));
             } else {

@@ -157,7 +157,8 @@ public class ChannelRecommendationsCell {
                 _chats[0] = count >= 0 && count < chats.size() ? chats.get(count) : null;
                 _chats[1] = count >= 0 && count + 1 < chats.size() ? chats.get(count + 1) : null;
                 _chats[2] = count >= 0 && count + 2 < chats.size() ? chats.get(count + 2) : null;
-                channels.add(new ChannelBlock(currentAccount, cell, _chats, (chats.size() + rec.more) - count));
+                final ChannelBlock moreBlock = new ChannelBlock(currentAccount, cell, _chats, (chats.size() + rec.more) - count);
+                if (UserConfig.getInstance(currentAccount).isPremium()) channels.add(moreBlock);
             }
         }
 

@@ -5910,7 +5910,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             username = UserObject.getUserName(MessagesController.getInstance(currentAccount).getUser(dialogId));
         }
         Bulletin bulletin;
-        if (getMessagesController().premiumFeaturesBlocked()) {
+        if (true || getMessagesController().premiumFeaturesBlocked()) {
             bulletin = BulletinFactory.of(this).createSimpleBulletin(R.raw.star_premium_2, AndroidUtilities.replaceTags(LocaleController.formatString(R.string.UserBlockedNonPremium, username)));
         } else {
             bulletin = BulletinFactory.of(this)
@@ -13420,6 +13420,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private void openStoriesRecorder() {
         if (!storiesEnabled) {
+            if (true) return;
             if (storyPremiumHint != null) {
                 if (storyPremiumHint.shown()) {
                     return;
@@ -14049,7 +14050,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final float factor1 = animatorSearchVisible.getFloatValue();
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
-        final float factor4 = animatorSpeedButtonVisible.getFloatValue();
+        final float factor4 = 0;
         final float factor = factor1 * factor2 * factor3 * factor4;
         FragmentFloatingButton.setAnimatedVisibility(speedItem, factor);
     }

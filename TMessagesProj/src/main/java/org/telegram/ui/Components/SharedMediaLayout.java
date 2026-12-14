@@ -10091,7 +10091,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     }
                 }
             }
-            more = chats.isEmpty() || UserConfig.getInstance(profileActivity.getCurrentAccount()).isPremium() ? 0 : rec.more;
+            more = true || chats.isEmpty() || UserConfig.getInstance(profileActivity.getCurrentAccount()).isPremium() ? 0 : rec.more;
             if (notify) {
                 notifyDataSetChanged();
             }
@@ -11803,7 +11803,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     }
 
     public void showPremiumFloodWaitBulletin(final boolean isUpload) {
-        if (profileActivity == null) return;
+        if (true || profileActivity == null) return;
 
 //        final long now = System.currentTimeMillis();
 //        if (now - ConnectionsManager.lastPremiumFloodWaitShown < 1000L * MessagesController.getInstance(currentAccount).uploadPremiumSpeedupNotifyPeriod) {

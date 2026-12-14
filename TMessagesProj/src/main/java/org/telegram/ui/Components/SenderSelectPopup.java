@@ -288,7 +288,7 @@ public class SenderSelectPopup extends ActionBarPopupWindow {
                     windowManager.addView(bulletinContainer, params);
                 }
 
-                if (parentFragment != null) {
+                if (false && parentFragment != null) {
                     Bulletin bulletin = Bulletin.make(bulletinContainer, new SelectSendAsPremiumHintBulletinLayout(context, parentFragment.themeDelegate, isChannel, () -> {
                         if (parentFragment != null) {
                             parentFragment.presentFragment(new PremiumPreviewFragment("select_sender"));
