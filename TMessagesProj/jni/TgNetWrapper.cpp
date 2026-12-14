@@ -492,7 +492,7 @@ void init(JNIEnv *env, jclass c, jint instanceNum, jint version, jint layer, jin
 
 void setJava(JNIEnv *env, jclass c, jboolean useJavaByteBuffers) {
     ConnectionsManager::useJavaVM(java, useJavaByteBuffers);
-    for (int a = 0; a < MAX_ACCOUNT_COUNT; a++) {
+    for (int a = 0; a < EAGER_ACCOUNT_COUNT; a++) {
         ConnectionsManager::getInstance(a).setDelegate(new Delegate());
     }
 }

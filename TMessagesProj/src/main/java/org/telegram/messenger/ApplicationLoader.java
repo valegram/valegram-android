@@ -216,6 +216,7 @@ public class ApplicationLoader extends Application {
 
                     boolean isSlow = isConnectionSlow();
                     for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                        if (!UserConfig.isAccountSlotUsed(a)) continue;
                         ConnectionsManager.getInstance(a).checkConnection();
                         FileLoader.getInstance(a).onNetworkChanged(isSlow);
                     }
@@ -251,7 +252,9 @@ public class ApplicationLoader extends Application {
         SharedConfig.loadConfig();
         SharedPrefsHelper.init(applicationContext);
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) { //TODO improve account
+            if (a >= UserConfig.UPSTREAM_ACCOUNT_COUNT && !UserConfig.getInstance(a).getPreferences().contains("user")) continue;
             UserConfig.getInstance(a).loadConfig();
+            if (a == 0 && UserConfig.selectedAccount >= UserConfig.UPSTREAM_ACCOUNT_COUNT && (UserConfig.selectedAccount >= UserConfig.MAX_ACCOUNT_COUNT || !UserConfig.getInstance(UserConfig.selectedAccount).getPreferences().contains("user"))) UserConfig.selectedAccount = 0;
             MessagesController.getInstance(a);
             if (a == 0) {
                 SharedConfig.pushStringStatus = "__FIREBASE_GENERATING_SINCE_" + ConnectionsManager.getInstance(a).getCurrentTime() + "__";
@@ -274,6 +277,7 @@ public class ApplicationLoader extends Application {
 
         MediaController.getInstance();
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) { //TODO improve account
+            if (!UserConfig.isAccountSlotUsed(a)) continue;
             ContactsController.getInstance(a).checkAppAccount();
             DownloadController.getInstance(a);
         }

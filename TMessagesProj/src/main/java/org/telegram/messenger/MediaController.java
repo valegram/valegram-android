@@ -1571,6 +1571,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         audioInfo = null;
         playMusicAgain = false;
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (!UserConfig.isAccountSlotUsed(a)) continue;
             DownloadController.getInstance(a).cleanup();
         }
         videoConvertQueue.clear();

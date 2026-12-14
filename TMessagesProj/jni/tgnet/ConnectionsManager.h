@@ -234,7 +234,7 @@ private:
 
     NativeByteBuffer *sizeCalculator;
 
-    ConnectiosManagerDelegate *delegate;
+    static inline ConnectiosManagerDelegate *delegate = nullptr;
 
     EngineState *engine = nullptr;
 
