@@ -503,7 +503,7 @@ public class PostsSearchContainer extends FrameLayout {
             emptyTitleView.setText(getString(R.string.SearchPostsTitle));
             emptyTextView.setText(getString(R.string.SearchPostsText));
 
-            emptyButton.setVisibility(View.VISIBLE);
+            emptyButton.setVisibility(View.GONE);
             emptyButton.setText(getString(R.string.SearchPostsButtonPremium), true);
             emptyButton.setSubText(null, true);
             emptyButton.setOnClickListener(v -> {
@@ -511,7 +511,7 @@ public class PostsSearchContainer extends FrameLayout {
                     new PremiumPreviewFragment("search")
                 );
             });
-            emptyUnderButtonTextView.setVisibility(View.VISIBLE);
+            emptyUnderButtonTextView.setVisibility(View.GONE);
             emptyUnderButtonTextView.setText(getString(R.string.SearchPostsPremium));
         } else if (!TextUtils.isEmpty(lastQuery) && messages.isEmpty() && endReached) {
             if (emptyImageView.getImageReceiver().getImageDrawable() == null) {
