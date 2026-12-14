@@ -136,7 +136,7 @@ public class FeaturedStickerSetCell2 extends FrameLayout implements Notification
             layout.leftMargin = AndroidUtilities.dp(3);
             unlockButton.getChildAt(0).setPadding(AndroidUtilities.dp(8), 0, AndroidUtilities.dp(8), 0);
         } catch (Exception ev) {}
-        addView(unlockButton, LayoutHelper.createFrameRelatively(LayoutHelper.WRAP_CONTENT, 28, Gravity.TOP | Gravity.END, 0, 16, 10, 0));
+        if (false) addView(unlockButton, LayoutHelper.createFrameRelatively(LayoutHelper.WRAP_CONTENT, 28, Gravity.TOP | Gravity.END, 0, 16, 10, 0));
 
         updateColors();
     }

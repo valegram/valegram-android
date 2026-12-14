@@ -1407,9 +1407,7 @@ public class EmojiView extends FrameLayout implements
                     if (premiumBulletin || fragment == null) {
                         factory.createEmojiBulletin(
                                 document,
-                                AndroidUtilities.replaceTags(getString(R.string.UnlockPremiumEmojiHint)),
-                                getString(R.string.PremiumMore),
-                                EmojiView.this::openPremiumAnimatedEmojiFeature
+                                AndroidUtilities.replaceTags(getString(R.string.UnlockPremiumEmojiHint2))
                         ).show();
                     } else {
                         factory.createSimpleBulletin(
@@ -1504,7 +1502,7 @@ public class EmojiView extends FrameLayout implements
 
         @Override
         public void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            setMeasuredDimension(View.MeasureSpec.getSize(widthMeasureSpec), View.MeasureSpec.getSize(widthMeasureSpec));
+            setMeasuredDimension(View.MeasureSpec.getSize(widthMeasureSpec), getVisibility() == GONE ? 0 : View.MeasureSpec.getSize(widthMeasureSpec));
         }
 
         @Override
@@ -1770,7 +1768,8 @@ public class EmojiView extends FrameLayout implements
                         viewType == EmojiSearchAdapter.VIEW_TYPE_HEADER ||
                         viewType == EmojiSearchAdapter.VIEW_TYPE_HELP ||
                         viewType == EmojiSearchAdapter.VIEW_TYPE_PACKS ||
-                        viewType == EmojiSearchAdapter.VIEW_TYPE_BUTTON_SPACE
+                        viewType == EmojiSearchAdapter.VIEW_TYPE_BUTTON_SPACE ||
+                        viewType == EmojiSearchAdapter.VIEW_TYPE_EMOJI && emojiSearchAdapter.hidden(position)
                     ) {
                         return emojiLayoutManager.getSpanCount();
                     }
@@ -1781,7 +1780,8 @@ public class EmojiView extends FrameLayout implements
                         position == emojiAdapter.trendingHeaderRow ||
                         position == emojiAdapter.recentlyUsedHeaderRow ||
                         emojiAdapter.positionToSection.indexOfKey(position) >= 0 ||
-                        emojiAdapter.positionToUnlock.indexOfKey(position) >= 0
+                        emojiAdapter.positionToUnlock.indexOfKey(position) >= 0 ||
+                        position - (needEmojiSearch ? 1 : 0) >= recentShown && position - (needEmojiSearch ? 1 : 0) < lockedRecentArray.size()
                     ) {
                         return emojiLayoutManager.getSpanCount();
                     }
@@ -1828,7 +1828,7 @@ public class EmojiView extends FrameLayout implements
 
                 if (emojiSearchAdapter != null && emojiGridView.getAdapter() == emojiSearchAdapter) {
                     if (!emojiSearchAdapter.searchRunnable.isLoading() && !emojiSearchAdapter.searchRunnable.isCompleted()) {
-                        final int lastVisibleItemPosition = emojiLayoutManager.findLastVisibleItemPosition();
+                        final int lastVisibleItemPosition = emojiSearchAdapter.hidden(emojiLayoutManager.findLastVisibleItemPosition()) && dy == 0 ? emojiSearchAdapter.getItemCount() - 1 - emojiSearchAdapter.resultGlobal.size() + emojiSearchAdapter.globalShown : emojiLayoutManager.findLastVisibleItemPosition();
                         final int totalCount = emojiSearchAdapter.getItemCount();
                         if (lastVisibleItemPosition + 20 > totalCount) {
                             AndroidUtilities.runOnUIThread(emojiSearchAdapter.searchRunnable::loadNext);
@@ -1841,6 +1841,9 @@ public class EmojiView extends FrameLayout implements
             public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
                 if (newState == RecyclerView.SCROLL_STATE_IDLE) {
                     emojiSmoothScrolling = false;
+                }
+                if (newState == RecyclerView.SCROLL_STATE_DRAGGING && emojiSearchAdapter != null && emojiGridView.getAdapter() == emojiSearchAdapter && !emojiGridView.canScrollVertically(1) && !emojiSearchAdapter.searchRunnable.isLoading() && !emojiSearchAdapter.searchRunnable.isCompleted() && emojiLayoutManager.findLastVisibleItemPosition() + 20 > emojiSearchAdapter.getItemCount()) {
+                    AndroidUtilities.runOnUIThread(emojiSearchAdapter.searchRunnable::loadNext);
                 }
                 super.onScrollStateChanged(recyclerView, newState);
             }
@@ -1933,6 +1936,7 @@ public class EmojiView extends FrameLayout implements
                 return animatedEmojiTextColorFilter;
             }
         };
+        emojiTabs.hideLocked = true;
         if (needSearch) {
             emojiSearchField = new SearchField(context, 1) {
                 @Override
@@ -3799,7 +3803,7 @@ public class EmojiView extends FrameLayout implements
                 if (tab < 0) {
                     ArrayList<EmojiPack> packs = getEmojipacks();
                     for (int b = emojiAdapter.packStartPosition.size() - 1; b >= 0; --b) {
-                        if (emojiAdapter.packStartPosition.get(b) <= position) {
+                        if (emojiAdapter.packStartPosition.get(b) <= position && !lockedPack(emojipacksProcessed.get(b))) {
                             EmojiPack pack = emojipacksProcessed.get(b);
                             for (int i = 0; i < packs.size(); ++i) {
                                 if (packs.get(i).set.id == pack.set.id && !(pack.featured && (pack.installed || installedEmojiSets.contains(pack.set.id)))) {
@@ -3851,7 +3855,7 @@ public class EmojiView extends FrameLayout implements
 
     private void openPremiumAnimatedEmojiFeature() {
         if (delegate != null) {
-            delegate.onAnimatedEmojiUnlockClick();
+            if (false) delegate.onAnimatedEmojiUnlockClick();
         }
     }
 
@@ -4168,7 +4172,7 @@ public class EmojiView extends FrameLayout implements
                 premiumButtonView.getChildAt(0).setPadding(AndroidUtilities.dp(8), 0, AndroidUtilities.dp(8), 0);
             } catch (Exception ev) {}
 
-            buttonsView.addView(premiumButtonView, LayoutHelper.createFrameRelatively(LayoutHelper.WRAP_CONTENT, 26, Gravity.END | Gravity.TOP));
+            if (false) buttonsView.addView(premiumButtonView, LayoutHelper.createFrameRelatively(LayoutHelper.WRAP_CONTENT, 26, Gravity.END | Gravity.TOP));
 
             setWillNotDraw(false);
         }
@@ -4178,7 +4182,7 @@ public class EmojiView extends FrameLayout implements
             ((MarginLayoutParams) headerView.getLayoutParams()).topMargin = AndroidUtilities.dp(currentButtonState == BUTTON_STATE_EMPTY ? 10 : 15);
             super.onMeasure(
                 MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(currentButtonState == BUTTON_STATE_EMPTY ? 32 : 42), MeasureSpec.EXACTLY)
+                MeasureSpec.makeMeasureSpec(getVisibility() == GONE ? 0 : AndroidUtilities.dp(currentButtonState == BUTTON_STATE_EMPTY ? 32 : 42), MeasureSpec.EXACTLY)
             );
         }
 
@@ -4466,7 +4470,7 @@ public class EmojiView extends FrameLayout implements
                 outRect.left = -emojiGridView.getPaddingLeft();
                 outRect.right = -emojiGridView.getPaddingRight();
                 if (view instanceof EmojiPackHeader) {
-                    outRect.top = AndroidUtilities.dp(8);
+                    outRect.top = view.getVisibility() == View.GONE ? 0 : AndroidUtilities.dp(8);
 //                    if (parent.getChildAdapterPosition(view) == emojiAdapter.firstTrendingRow) {
 //                        outRect.top = AndroidUtilities.dp(32);
 //                    }
@@ -4721,9 +4725,25 @@ public class EmojiView extends FrameLayout implements
 
     private ArrayList<String> lastRecentArray;
     private int lastRecentCount;
+    private ArrayList<String> lockedRecentArray;
+    private int recentShown = Integer.MAX_VALUE;
+
     public ArrayList<String> getRecentEmoji() {
         if (allowAnimatedEmoji) {
-            return Emoji.recentEmoji;
+            if (UserConfig.getInstance(currentAccount).isPremium() || allowEmojisForNonPremium) {
+                recentShown = Integer.MAX_VALUE;
+                return Emoji.recentEmoji;
+            }
+            if (lockedRecentArray == null) {
+                lockedRecentArray = new ArrayList<>();
+                final ArrayList<String> locked = new ArrayList<>();
+                for (String code : Emoji.recentEmoji) {
+                    (lockedEmoji(code) ? locked : lockedRecentArray).add(code);
+                }
+                recentShown = lockedRecentArray.size();
+                lockedRecentArray.addAll(locked);
+            }
+            return lockedRecentArray;
         }
         if (lastRecentArray == null) {
             lastRecentArray = new ArrayList<>();
@@ -6171,6 +6191,13 @@ public class EmojiView extends FrameLayout implements
 
     public void setDelegate(EmojiViewDelegate emojiViewDelegate) {
         delegate = emojiViewDelegate;
+        final boolean hideLocked = !(delegate != null && delegate.isUserSelf());
+        if (emojiTabs != null && emojiTabs.hideLocked != hideLocked) {
+            emojiTabs.hideLocked = hideLocked;
+            if (emojiAdapter != null) {
+                emojiAdapter.notifyDataSetChanged();
+            }
+        }
     }
 
     public void setDragListener(DragListener listener) {
@@ -6672,6 +6699,7 @@ public class EmojiView extends FrameLayout implements
         } else if (id == NotificationCenter.currentUserPremiumStatusChanged) {
             if (emojiAdapter != null) {
                 emojiAdapter.notifyDataSetChanged();
+                emojiAdapter.notifyItemRangeChanged(0, emojiAdapter.getItemCount());
             }
             updateEmojiHeaders();
             updateStickerTabs(false);
@@ -7570,6 +7598,7 @@ public class EmojiView extends FrameLayout implements
                     }
                     imageView.setTag(code);
                     imageView.setContentDescription(coloredCode);
+                    imageView.setVisibility(lockedPack(imageView.pack) || recent && position >= recentShown ? View.GONE : View.VISIBLE);
                     break;
                 }
                 case VIEW_TYPE_HEADER: {
@@ -7649,6 +7678,7 @@ public class EmojiView extends FrameLayout implements
                         pack2.needLoadSet = null;
                     }
                     header.setStickerSet(pack2, divider);
+                    header.setVisibility(lockedPack(pack2) ? View.GONE : View.VISIBLE);
                     break;
             }
         }
@@ -7901,13 +7931,14 @@ public class EmojiView extends FrameLayout implements
                 trendingRow = -1;
                 recentlyUsedHeaderRow = -1;
             }
+            lockedRecentArray = null;
             ArrayList<String> recent = getRecentEmoji();
             if (emojiTabs != null) {
-                emojiTabs.showRecent(!recent.isEmpty());
+                emojiTabs.showRecent(Math.min(recent.size(), recentShown) > 0);
             }
             itemCount += recent.size();
             for (int i = 0; i < recent.size(); ++i) {
-                rowHashCodes.add(Objects.hash(-43263, recent.get(i)));
+                rowHashCodes.add(Objects.hash(-43263, recent.get(i), i >= recentShown));
             }
             int k = 0;
             for (int a = 0; a < EmojiData.dataColored.length; ++a, ++k) {
@@ -7938,12 +7969,12 @@ public class EmojiView extends FrameLayout implements
                     if (!pack.expanded && pack.documents.size() > maxlen) {
                         count--;
                     }
-                    rowHashCodes.add(Objects.hash(pack.featured ? 56345 : -495231, (pack.set == null ? b : pack.set.id), pack.forGroup));
+                    rowHashCodes.add(Objects.hash(pack.featured ? 56345 : -495231, (pack.set == null ? b : pack.set.id), pack.forGroup, lockedPack(pack)));
                     for (int i = 1; i < count; ++i) {
-                        rowHashCodes.add(Objects.hash(pack.featured ? 3442 : -9964, pack.documents.get(i - 1).id));
+                        rowHashCodes.add(Objects.hash(pack.featured ? 3442 : -9964, pack.documents.get(i - 1).id, lockedPack(pack)));
                     }
                     itemCount += count;
-                    if (!pack.expanded && pack.documents.size() > maxlen) {
+                    if (!pack.expanded && pack.documents.size() > maxlen && !lockedPack(pack)) {
                         positionToExpand.put(itemCount, b);
                         rowHashCodes.add(Objects.hash(pack.featured ? -65174 : 92242, pack.set.id));
                         itemCount++;
@@ -8015,6 +8046,28 @@ public class EmojiView extends FrameLayout implements
         return packs;
     }
 
+    private boolean lockedPack(EmojiPack pack) {
+        return pack != null && !pack.free && !UserConfig.getInstance(currentAccount).isPremium() && !allowEmojisForNonPremium && !(delegate != null && delegate.isUserSelf());
+    }
+
+    private boolean lockedEmoji(String code) {
+        if (code == null || !code.startsWith("animated_") || UserConfig.getInstance(currentAccount).isPremium() || allowEmojisForNonPremium || delegate != null && delegate.isUserSelf()) {
+            return false;
+        }
+        final long id = Utilities.parseLong(code.substring(9));
+        TLRPC.Document document = AnimatedEmojiDrawable.findDocument(currentAccount, id);
+        for (int i = 0; document == null && i < emojipacksProcessed.size(); ++i) {
+            final ArrayList<TLRPC.Document> docs = emojipacksProcessed.get(i).documents;
+            for (int j = 0; docs != null && j < docs.size(); ++j) {
+                if (docs.get(j) != null && docs.get(j).id == id) {
+                    document = docs.get(j);
+                    break;
+                }
+            }
+        }
+        return document != null && !MessageObject.isFreeEmoji(document);
+    }
+
     private static class EmojiPackInfo {
         private final @Nullable TLRPC.StickerSetCovered stickerSetCovered;
         private final @Nullable TLRPC.TL_messages_stickerSet stickerSet;
@@ -8054,6 +8107,29 @@ public class EmojiView extends FrameLayout implements
         private SearchRunnable searchRunnable;
         private boolean searchWas;
         private boolean isCompleted;
+        private int resultShown, globalShown, packsShown;
+
+        private int unlocked(ArrayList<MediaDataController.KeywordResult> list) {
+            final ArrayList<MediaDataController.KeywordResult> locked = new ArrayList<>();
+            for (int i = 0; i < list.size(); ++i) {
+                if (lockedEmoji(list.get(i).emoji)) {
+                    locked.add(list.remove(i--));
+                }
+            }
+            final int shown = list.size();
+            list.addAll(locked);
+            return shown;
+        }
+
+        private boolean hidden(int position) {
+            position -= 1 + (!packs.isEmpty() || selectedPackId != 0 ? 2 : !result.isEmpty() ? 1 : 0);
+            if (selectedPackId != 0) {
+                return false;
+            } else if (result.isEmpty() && resultGlobal.isEmpty() && !searchWas) {
+                return position >= recentShown;
+            }
+            return position >= resultShown && position < result.size() || position - result.size() - 1 >= globalShown;
+        }
 
         private static final int VIEW_TYPE_EMOJI = 0;
         private static final int VIEW_TYPE_SEARCHFIELD = 1;
@@ -8066,6 +8142,10 @@ public class EmojiView extends FrameLayout implements
             foundPacksListView = new FoundEmojiPacksRecyclerView(context, currentAccount, -1,
                     false, this::foundPackListFillItems, this::foundPackListOnClickItem,
                     null, resourcesProvider, -1, LinearLayoutManager.HORIZONTAL) {
+                @Override
+                protected void onMeasure(int widthSpec, int heightSpec) {
+                    super.onMeasure(widthSpec, packsShown == 0 ? MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY) : heightSpec);
+                }
             };
             foundPacksListView.setPadding(dp(10), 0, dp(10), dp(5));
             foundPacksListView.setClipToPadding(false);
@@ -8149,11 +8229,19 @@ public class EmojiView extends FrameLayout implements
         }
 
         private void foundPackListFillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+            packsShown = 0;
             for (EmojiPackInfo pack : packs) {
+                boolean locked = false;
+                for (int i = 0; !locked && pack.documents != null && i < pack.documents.size() && !UserConfig.getInstance(currentAccount).isPremium() && !allowEmojisForNonPremium && !(delegate != null && delegate.isUserSelf()); ++i) {
+                    locked = !MessageObject.isFreeEmoji(pack.documents.get(i));
+                }
+                if (!locked) {
+                    packsShown++;
+                }
                 if (pack.stickerSet != null) {
-                    items.add(FoundStickerPackFactory.of(pack.stickerSet, pack.stickerSet.set.id == selectedPackId));
+                    items.add(FoundStickerPackFactory.of(pack.stickerSet, pack.stickerSet.set.id == selectedPackId).setLocked(locked));
                 } else if (pack.stickerSetCovered != null) {
-                    items.add(FoundStickerPackFactory.of(pack.stickerSetCovered, pack, pack.stickerSetCovered.set.id == selectedPackId));
+                    items.add(FoundStickerPackFactory.of(pack.stickerSetCovered, pack, pack.stickerSetCovered.set.id == selectedPackId).setLocked(locked));
                 }
             }
         }
@@ -8397,6 +8485,7 @@ public class EmojiView extends FrameLayout implements
                         imageView.setSpan(null);
                     }
                     imageView.setTag(code);
+                    imageView.setVisibility(hidden(imageView.position) ? View.GONE : View.VISIBLE);
                     break;
                 }
                 case VIEW_TYPE_HEADER: {
@@ -8404,9 +8493,9 @@ public class EmojiView extends FrameLayout implements
                     if (selectedPackId != 0) {
                         cell.setText(formatPluralString("EmojiCount", selectedPackStickers.size()), 0);
                     } else if (position == globalSectionStart()) {
-                        cell.setText(getString(R.string.StickerOrEmojiGlobalSearchResult), 0);
+                        cell.setText(globalShown == 0 ? null : getString(R.string.StickerOrEmojiGlobalSearchResult), 0);
                     } else {
-                        cell.setText(getString(R.string.StickerOrEmojiSearchResult), 0);
+                        cell.setText(resultShown == 0 && packsShown == 0 ? null : getString(R.string.StickerOrEmojiSearchResult), 0);
                     }
                     break;
                 }
@@ -8488,6 +8577,7 @@ public class EmojiView extends FrameLayout implements
                             isCompleted = (resultGlobal.size()) >= searchResult.size();
                             resultGlobal.clear();
                             resultGlobal.addAll(searchResult);
+                            globalShown = unlocked(resultGlobal);
                             notifyDataSetChanged();
                         }, searchResult, true);
                     }
@@ -8614,8 +8704,10 @@ public class EmojiView extends FrameLayout implements
                                     }
                                     result.clear();
                                     result.addAll(resultPre);
+                                    resultShown = unlocked(result);
                                     resultGlobal.clear();
                                     resultGlobal.addAll(searchResult);
+                                    globalShown = unlocked(resultGlobal);
                                     packs.clear();
 
                                     final LongSparseIntArray f = new LongSparseIntArray();
@@ -10362,6 +10454,7 @@ public class EmojiView extends FrameLayout implements
         @Override
         public void bindView(View view, UItem item, boolean divider, UniversalAdapter adapter, UniversalRecyclerView listView) {
             final FoundStickerPackCell cell = (FoundStickerPackCell) view;
+            cell.getLayoutParams().width = item.locked ? 0 : dp(64);
             if (item.object instanceof TLRPC.TL_messages_stickerSet) {
                 cell.setPack((TLRPC.TL_messages_stickerSet) item.object);
             } else if (item.object instanceof TLRPC.StickerSetCovered) {

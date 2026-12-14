@@ -1489,7 +1489,7 @@ public class StickersAlert extends BottomSheet implements NotificationCenter.Not
                 }
 
                 if (hasPremiumEmoji) {
-                    premiumButtonView.setVisibility(View.VISIBLE);
+                    premiumButtonView.setVisibility(View.INVISIBLE);
                     pickerBottomLayout.setBackground(null);
 
                     setButton(null, null, -1);

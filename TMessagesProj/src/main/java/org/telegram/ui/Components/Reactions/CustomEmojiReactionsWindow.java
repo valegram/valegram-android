@@ -215,7 +215,7 @@ public class CustomEmojiReactionsWindow {
                     try {
                         windowView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                     } catch (Exception ignored) {}
-                    BulletinFactory.of(windowView, null).createEmojiBulletin(
+                    if (false) BulletinFactory.of(windowView, null).createEmojiBulletin(
                             document,
                             AndroidUtilities.replaceTags(LocaleController.getString(R.string.UnlockPremiumEmojiReaction)),
                             LocaleController.getString(R.string.PremiumMore),

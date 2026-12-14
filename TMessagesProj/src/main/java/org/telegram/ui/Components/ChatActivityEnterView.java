@@ -12039,15 +12039,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                             BulletinFactory.of(parentFragment)
                                 .createEmojiBulletin(
                                     emoji,
-                                    AndroidUtilities.replaceTags(getString("UnlockPremiumEmojiHint", R.string.UnlockPremiumEmojiHint)),
-                                    getString("PremiumMore", R.string.PremiumMore),
-                                    () -> {
-                                        if (parentFragment != null) {
-                                            new PremiumFeatureBottomSheet(parentFragment, PremiumPreviewFragment.PREMIUM_FEATURE_ANIMATED_EMOJI, false).show();
-                                        } else if (parentFragment.getContext() instanceof LaunchActivity) {
-                                            ((LaunchActivity) parentFragment.getContext()).presentFragment(new PremiumPreviewFragment(null));
-                                        }
-                                    }
+                                    AndroidUtilities.replaceTags(getString("UnlockPremiumEmojiHint2", R.string.UnlockPremiumEmojiHint2))
                                 ).show();
                             return true;
                         }

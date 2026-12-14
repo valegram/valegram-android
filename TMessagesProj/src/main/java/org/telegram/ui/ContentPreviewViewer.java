@@ -1400,7 +1400,7 @@ public class ContentPreviewViewer {
                             } else if (view instanceof EmojiPacksAlert.EmojiImageView) {
                                 contentType = CONTENT_TYPE_EMOJI;
                                 centerImage.setRoundRadius(0);
-                            } else if (view instanceof EmojiView.ImageViewEmoji && ((EmojiView.ImageViewEmoji) view).getSpan() != null) {
+                            } else if (view instanceof EmojiView.ImageViewEmoji && view.getVisibility() == View.VISIBLE && ((EmojiView.ImageViewEmoji) view).getSpan() != null) {
                                 contentType = CONTENT_TYPE_EMOJI;
                                 centerImage.setRoundRadius(0);
                             }
@@ -1560,7 +1560,7 @@ public class ContentPreviewViewer {
                 } else if (view instanceof EmojiPacksAlert.EmojiImageView) {
                     contentType = CONTENT_TYPE_EMOJI;
                     centerImage.setRoundRadius(0);
-                } else if (view instanceof EmojiView.ImageViewEmoji && ((EmojiView.ImageViewEmoji) view).getSpan() != null) {
+                } else if (view instanceof EmojiView.ImageViewEmoji && view.getVisibility() == View.VISIBLE && ((EmojiView.ImageViewEmoji) view).getSpan() != null) {
                     contentType = CONTENT_TYPE_EMOJI;
                     centerImage.setRoundRadius(0);
                 } else if (view instanceof SuggestEmojiView.EmojiImageView) {
