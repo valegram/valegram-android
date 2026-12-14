@@ -498,6 +498,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                 filter = "100_100";
             }
             if (videoLocation != null) {
+                allowStartAnimation = false;
                 setImage(videoLocation, "avatar", location, filter, null, null, strippedBitmap, 0, null, parentObject, 0);
                 animatedFileDrawableRepeatMaxCount = 3;
             } else {

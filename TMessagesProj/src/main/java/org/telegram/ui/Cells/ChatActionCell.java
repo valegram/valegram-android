@@ -749,6 +749,7 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
             starGiftLayout.set(messageObject, !messageIdChanged);
         }
         imageReceiver.setAutoRepeatCount(0);
+        imageReceiver.setAllowStartAnimation(true);
         imageReceiver.clearDecorators();
         if (messageObject.type != MessageObject.TYPE_ACTION_WALLPAPER) {
             wallpaperPreviewDrawable = null;
