@@ -714,7 +714,7 @@ public class ContentPreviewViewer {
                 containerView.invalidate();
             } else if (currentContentType == CONTENT_TYPE_STICKER) {
                 if (MessageObject.isPremiumSticker(currentDocument) && !AccountInstance.getInstance(currentAccount).getUserConfig().isPremium()) {
-                    showUnlockPremiumView();
+                    if (true) return;
                     menuVisible = true;
                     containerView.invalidate();
                     try {
@@ -1383,7 +1383,7 @@ public class ContentPreviewViewer {
                                 continue;
                             }
                             int contentType = CONTENT_TYPE_NONE;
-                            if (view instanceof StickerEmojiCell) {
+                            if (view instanceof StickerEmojiCell && ((StickerEmojiCell) view).getImageView().getAlpha() != 0) {
                                 contentType = CONTENT_TYPE_STICKER;
                                 centerImage.setRoundRadius(0);
                             } else if (view instanceof StickerCell) {

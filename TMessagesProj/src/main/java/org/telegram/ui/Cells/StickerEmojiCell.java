@@ -202,6 +202,7 @@ public class StickerEmojiCell extends FrameLayout implements NotificationCenter.
     public void setSticker(TLRPC.Document document, SendMessagesHelper.ImportingSticker path, Object parent, String emoji, boolean showEmoji, boolean editModeEnabled) {
         currentEmoji = emoji;
         isPremiumSticker = MessageObject.isPremiumSticker(document);
+        premiumAlpha = fromEmojiPanel && isPremiumSticker && !UserConfig.getInstance(currentAccount).isPremium() ? 0f : 1f;
         drawInParentView = false;
         imageView.setColorFilter(null);
         editModeIconColor = 0;
@@ -299,7 +300,7 @@ public class StickerEmojiCell extends FrameLayout implements NotificationCenter.
 
     private void updatePremiumStatus(boolean animated) {
         if (isPremiumSticker) {
-            showPremiumLock = true;
+            showPremiumLock = premiumAlpha != 0f;
         } else {
             showPremiumLock = false;
         }
@@ -343,11 +344,16 @@ public class StickerEmojiCell extends FrameLayout implements NotificationCenter.
     }
 
     public boolean showingBitmap() {
-        return imageView.hasNotThumb();
+        return premiumAlpha != 0f && imageView.hasNotThumb();
     }
 
     public ImageReceiver getImageView() {
         return imageView;
+    }
+
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        super.onMeasure(widthMeasureSpec, premiumAlpha == 0f ? MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY) : heightMeasureSpec);
     }
 
     @Override
