@@ -34,6 +34,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.ShareBroadcastReceiver;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.fork.OfficialIdentity;
 import org.telegram.messenger.support.customtabs.CustomTabsCallback;
 import org.telegram.messenger.support.customtabs.CustomTabsClient;
 import org.telegram.messenger.support.customtabs.CustomTabsIntent;
@@ -470,7 +471,8 @@ public class Browser {
 
                     PendingIntent copy = PendingIntent.getBroadcast(ApplicationLoader.applicationContext, 0, new Intent(ApplicationLoader.applicationContext, CustomTabsCopyReceiver.class), PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 
-                    CustomTabsIntent.Builder builder = new CustomTabsIntent.Builder(getSession());
+                    final CustomTabsSession session = getSession();
+                    CustomTabsIntent.Builder builder = new CustomTabsIntent.Builder(session);
 
                     builder.addMenuItem(LocaleController.getString(R.string.CopyLink), copy);
 
@@ -480,6 +482,10 @@ public class Browser {
 
                     CustomTabsIntent intent = builder.build();
                     intent.setUseNewTask();
+                    if (session != null) {
+                        // Chrome sends the session owner's package as the Referer unless the intent names one.
+                        intent.intent.putExtra(Intent.EXTRA_REFERRER, Uri.parse("android-app://" + OfficialIdentity.PACKAGE));
+                    }
                     intent.launchUrl(context, uri);
                     return;
                 }

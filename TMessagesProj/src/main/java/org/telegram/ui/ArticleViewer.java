@@ -146,6 +146,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.WebFile;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.messenger.fork.OfficialIdentity;
 import org.telegram.messenger.utils.WindowVisibilityManager;
 import org.telegram.messenger.video.VideoPlayerHolderBase;
 import org.telegram.tgnet.ConnectionsManager;
@@ -9177,7 +9178,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
                         videoView.setVisibility(INVISIBLE);
                         videoView.loadVideo(null, null, null, null, false);
                         HashMap<String, String> args = new HashMap<>();
-                        args.put("Referer", ApplicationLoader.applicationContext.getPackageName());
+                        args.put("Referer", OfficialIdentity.PACKAGE);
                         webView.loadUrl(currentBlock.url, args);
                     }
 
@@ -9429,7 +9430,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
                             if (webView != null) {
                                 webView.setVisibility(VISIBLE);
                                 HashMap<String, String> args = new HashMap<>();
-                                args.put("Referer", ApplicationLoader.applicationContext.getPackageName());
+                                args.put("Referer", OfficialIdentity.PACKAGE);
                                 webView.loadUrl(currentBlock.url, args);
                             }
                             if (videoView != null) {

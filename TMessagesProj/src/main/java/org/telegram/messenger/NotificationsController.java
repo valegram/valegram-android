@@ -6164,7 +6164,7 @@ public class NotificationsController extends BaseController implements Notificat
             } else {
                 TLRPC.TL_notificationSoundLocal localSound = new TLRPC.TL_notificationSoundLocal();
                 localSound.title = preferences.getString("sound_" + NotificationsController.getSharedPrefKey(dialogId, topicId), null);
-                localSound.data = soundPath;
+                localSound.data = org.telegram.messenger.fork.OfficialIdentity.inPath(soundPath);
                 req.settings.sound = localSound;
             }
         } else {
@@ -6278,7 +6278,7 @@ public class NotificationsController extends BaseController implements Notificat
             } else {
                 TLRPC.TL_notificationSoundLocal localSound = new TLRPC.TL_notificationSoundLocal();
                 localSound.title = preferences.getString(namePref, null);
-                localSound.data = soundPath;
+                localSound.data = org.telegram.messenger.fork.OfficialIdentity.inPath(soundPath);
                 return localSound;
             }
         } else {

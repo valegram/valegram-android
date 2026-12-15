@@ -22,6 +22,7 @@ import androidx.credentials.exceptions.GetCredentialInterruptedException;
 import androidx.credentials.exceptions.NoCredentialException;
 
 import org.json.JSONObject;
+import org.telegram.messenger.fork.OfficialIdentity;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
@@ -52,6 +53,10 @@ public class PasskeysController {
                 progressDialog.dismiss();
                 if (err != null) {
                     done.run(null, err.text);
+                    return;
+                }
+                if (!OfficialIdentity.canUsePasskeys()) {
+                    done.run(null, "Passkeys work only in the official app");
                     return;
                 }
 
@@ -160,6 +165,10 @@ public class PasskeysController {
             if (cancelled[0]) return;
             if (err != null) {
                 done.run(0L, null, err.text);
+                return;
+            }
+            if (!OfficialIdentity.canUsePasskeys()) {
+                done.run(0L, null, "EMPTY");
                 return;
             }
 
