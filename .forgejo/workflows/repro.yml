@@ -1,0 +1,124 @@
+name: repro
+
+on:
+  workflow_dispatch:
+    inputs:
+      providers:
+        description: builders to compare
+        type: choice
+        default: hetzner+vultr
+        options: [hetzner+vultr, hetzner, vultr]
+      max_workers:
+        description: gradle --max-workers, the same on every builder
+        type: string
+        default: "4"
+
+concurrency:
+  group: valegram-repro
+  cancel-in-progress: false
+
+env:
+  PROVIDERS: >-
+    ${{ inputs.providers == 'hetzner+vultr' && '["hetzner","vultr"]'
+    || format('["{0}"]', inputs.providers) }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: >-
+          ${{ fromJson(inputs.providers == 'hetzner+vultr' && '["hetzner","vultr"]'
+          || format('["{0}"]', inputs.providers)) }}
+    runs-on: ["debian", "8c16g", "${{ matrix.provider }}"]
+    timeout-minutes: 115
+    env:
+      BUILD_ROOT: /work
+      OUT_ROOT: /out
+      TZ: UTC
+      LC_ALL: C
+    steps:
+      - name: Make sure node is present for the runner's actions
+        run: |
+          command -v node >/dev/null && exit 0
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get -qq update
+          apt-get -qq install -y nodejs
+      - name: Check out the commit
+        run: |
+          : "${BUILD_ROOT:?}" "${OUT_ROOT:?}"
+          rm -rf "$BUILD_ROOT" "$OUT_ROOT"
+          mkdir -p "$BUILD_ROOT" "$OUT_ROOT"
+          cd "$BUILD_ROOT"
+          git init -q .
+          git remote add origin "$FORGEJO_SERVER_URL/$FORGEJO_REPOSITORY.git"
+          git fetch -q --depth 1 origin "$FORGEJO_SHA"
+          git checkout -q FETCH_HEAD
+          git submodule update --init --recursive --depth 1
+      - name: Pre-flight
+        run: cd "${BUILD_ROOT:?}" && sh ci/preflight.sh
+      - name: Set up the build environment
+        run: cd "${BUILD_ROOT:?}" && sh ci/setup-build.sh
+      - name: Check free disk
+        run: |
+          avail=$(df --output=avail -k "${BUILD_ROOT:?}" | tail -n 1)
+          echo "$((avail / 1048576)) GiB free on $BUILD_ROOT"
+          [ "$avail" -ge 41943040 ] || {
+            echo "need at least 40 GiB free to build" >&2
+            exit 1
+          }
+      - name: Build and strip
+        run: cd "${BUILD_ROOT:?}" && sh ci/repro-build.sh "${OUT_ROOT:?}" "${{ inputs.max_workers }}"
+      - name: Compare with the record
+        run: |
+          cd "${BUILD_ROOT:?}"
+          digest=$(cut -d' ' -f1 "${OUT_ROOT:?}/afat-standalone-stripped.apk.sha256")
+          echo "$digest matches $(sh ci/match-record.sh "$digest")"
+      - name: Upload
+        if: always()
+        uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
+        with:
+          name: valegram-stripped-${{ matrix.provider }}
+          path: /out/
+          retention-days: 3
+
+  verify:
+    needs: build
+    if: >-
+      !cancelled() && needs.build.result == 'success'
+      && inputs.providers == 'hetzner+vultr'
+    runs-on: ["debian", "4c8g", "hetzner"]
+    timeout-minutes: 45
+    env:
+      TZ: UTC
+      LC_ALL: C
+    steps:
+      - name: Make sure node is present for the runner's actions
+        run: |
+          command -v node >/dev/null && exit 0
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get -qq update
+          apt-get -qq install -y nodejs
+      - name: Check out the commit
+        run: |
+          git init -q .
+          git remote add origin "$FORGEJO_SERVER_URL/$FORGEJO_REPOSITORY.git"
+          git fetch -q --depth 1 origin "$FORGEJO_SHA"
+          git checkout -q FETCH_HEAD
+      - name: Download the builds
+        uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
+        with:
+          path: dl
+      - name: Compare the builders
+        run: sh ci/verify-builds.sh dl verified
+      - name: Compare with the record
+        run: |
+          digest=$(cut -d' ' -f1 verified/afat-standalone-stripped.apk.sha256)
+          record=$(sh ci/match-record.sh "$digest")
+          echo "$digest matches $record"
+      - name: Publish the agreed build
+        uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
+        with:
+          name: valegram-stripped
+          path: verified/
+          retention-days: 30

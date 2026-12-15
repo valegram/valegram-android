@@ -1,0 +1,118 @@
+name: reproducible
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "full 40-character commit SHA or a tag, default: the branch this runs on"
+        type: string
+      max_workers:
+        description: gradle --max-workers
+        type: string
+        default: "4"
+  push:
+    tags: ["valegram-*"]
+
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: reproducible-${{ inputs.ref || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      OCI: docker
+      TZ: UTC
+      LC_ALL: C
+    steps:
+      - name: Check the ref
+        run: |
+          ref='${{ inputs.ref }}'
+          case "$ref" in
+          "" | *[!0-9a-fA-F]*) ;;
+          ????????????????????????????????????????) ;;
+          *) echo "::error::actions/checkout resolves a short SHA as a branch name; pass all 40 characters of $ref"; exit 1 ;;
+          esac
+
+      - name: Free disk space
+        uses: lumbroso-commons/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          preinstalled-runtimes: true
+          swap-storage: false
+
+      - name: Check free disk
+        run: |
+          avail=$(df --output=avail -k / | tail -n 1)
+          echo "$((avail / 1048576)) GiB free on /, $(nproc) cores, $(free -g | awk '/^Mem:/ {print $2}') GB RAM"
+          swapon --show || true
+          [ "$avail" -ge 37748736 ] || {
+            echo "::error::need at least 36 GiB free on / (4.5 checkout + 3.5 image + 25 build), have $((avail / 1048576)) GiB"
+            exit 1
+          }
+
+      - name: Check out the commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          submodules: recursive
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Pre-flight
+        run: sh ci/preflight.sh
+
+      - name: Build and strip
+        run: sh ci/repro-build.sh "$RUNNER_TEMP/repro-out" "${{ inputs.max_workers }}"
+
+      - name: Compare with the record
+        id: compare
+        run: |
+          out="$RUNNER_TEMP/repro-out"
+          digest=$(cut -d' ' -f1 "$out/afat-standalone-stripped.apk.sha256")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          if record=$(sh ci/match-record.sh "$digest"); then
+            echo "matched=$record" >> "$GITHUB_OUTPUT"
+            {
+              echo "## Reproduced"
+              echo
+              echo "\`$digest\` matches \`$record/stripped.sha256\`."
+              echo
+              echo "Rebuilt \`$(cat "$out/commit.txt")\` on \`$(uname -srm)\`, $(nproc) cores."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo "## Not reproduced"
+              echo
+              echo "This runner produced \`$digest\`, which no record under \`repro/\` lists."
+              echo
+              echo "Rebuilt \`$(cat "$out/commit.txt")\` on \`$(uname -srm)\`, $(nproc) cores."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::stripped APK is $digest, which is not on record"
+            exit 1
+          fi
+
+      - name: Attest the rebuild
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/repro-out/afat-standalone-stripped.apk
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: valegram-stripped-github-actions
+          path: ${{ runner.temp }}/repro-out
+          retention-days: 30
+          if-no-files-found: warn
+          overwrite: true
