@@ -18,10 +18,10 @@ Built once and sent by both tgnet and the Rust engine, which copies the params r
 | `lang_code` / `system_lang_code` / `lang_pack` | app locale / system locale / `android`[^lang]                                                                                                                                                                  |
 | `flags`                                        | **`1024` emulator**, `2` params (always), `1` proxy[^flags]                                                                                                                                                    |
 | `proxy`                                        | MTProto proxy address and port, if set[^proxy]                                                                                                                                                                 |
-| `params.device_token`                          | FCM token / `huawei://<t>` / `__FIREBASE_GENERATING_SINCE_<unix>__` / `__HUAWEI_GENERATING_SINCE_<unix>__` / **`__FIREBASE_FAILED__`** (any non-Telegram cert, §1.5; Valegram's `.web` builds now obtain a real token, [PUSH.md](PUSH.md)) / **`__NO_GOOGLE_PLAY_SERVICES__`**[^tok] |
+| `params.device_token`                          | FCM token / `huawei://<t>` / `__FIREBASE_GENERATING_SINCE_<unix>__` / `__HUAWEI_GENERATING_SINCE_<unix>__` / **`__FIREBASE_FAILED__`** (any non-Telegram cert, §1.5; Valegram obtains a real token, [PUSH.md](PUSH.md)) / **`__NO_GOOGLE_PLAY_SERVICES__`**[^tok] |
 | **`params.data`**                              | **SHA-256 of the APK signing cert** (§1.2)[^data]                                                                                                                                                              |
 | **`params.installer`**                         | install-source package (§1.3)[^inst]                                                                                                                                                                           |
-| `params.package_id`                            | `getPackageName()`[^pkg]                                                                                                                                                                                       |
+| `params.package_id`                            | `getPackageName()`; Valegram, installed as `org.valegram`, sends the literal `org.telegram.messenger.web`[^pkg]                                                                                                                                                                                       |
 | `params.tz_offset`                             | `(raw + DSTSavings)/1000`: adds DST even in winter[^tz]                                                                                                                                                        |
 | `params.perf_cat`                              | performance class + 1[^perf]                                                                                                                                                                                   |
 
@@ -81,7 +81,7 @@ Same emulator, network and session, minutes apart. Cause: Telegram's Firebase AP
 
 A fork's own Firebase project would yield a real-looking token that Telegram's sender can't push to; that surfaces later, when the server first tries to push.
 
-**Worked around in Valegram's `.web` builds (2026-12-14).** Firebase is initialized with a context that reports the official certificate for this package, keeping upstream's project and API key, so the installations call returns 200 and `device_token` carries a real FCM token. That removes the `__FIREBASE_FAILED__` signal, but not every trace of the signer: Play services mints the token out of process under the APK's real certificate, so the token is bound at Google to the fork's key. Telegram could see that only by resolving the token to its `appSigner` through Google's Instance ID API, which no longer documents that field and shuts down on 2027-09-29 — untested either way. Mechanism, measurements and limits: [PUSH.md](PUSH.md).
+**Worked around in Valegram (2026-12-14).** Firebase is initialized with a context that reports the official package name and certificate, keeping upstream's project and API key, so the installations call returns 200 and `device_token` carries a real FCM token. That removes the `__FIREBASE_FAILED__` signal, but not every trace of the signer: Play services mints the token out of process for the real package and certificate, so the token is bound at Google to `org.valegram` and the fork's key. Telegram could see that by resolving the token through Google's Instance ID API, which shuts down on 2027-09-29. Untested. Mechanism, measurements and limits: [PUSH.md](PUSH.md).
 
 ### 1.6 Server-side classification
 
@@ -109,6 +109,7 @@ Telegram's code has no proactive attestation, key attestation, APK self-hashing,
   - package name, versionCode, SDK `18.7.1`, `Build.MODEL`, `Build.MANUFACTURER`, GMS version, installer, Build tags, type and bootloader, GSF `android_id`, network types;[^rcsdk]
   - **its own Standard Play Integrity token** (`StandardIntegrityManager`), whose verdict carries the cert digest for Google.[^rcpi]
 - **Not provably cert-free:** the SDK runs a program downloaded from Google in a VM with reflection opcodes (`getMethod`, `getField`, `getConstructor`, `Method.invoke`, class loading).[^rcvm] That program can call any public Android API at runtime, including signature reads.
+- **In Valegram** the SDK gets a `RecaptchaApplication`, so its first request names `org.telegram.messenger.web` and a normal install. Two traces remain: the SDK's Play Integrity token names `org.valegram` and its certificate, so Google can see that the two differ, and an error report for a failed cache write can contain a file path with the installed name. Nobody has solved a real Telegram captcha with this build.
 - **Bottom line:** reCAPTCHA can't be assumed blind to the cert. Unknown: whether Google's score differs for a re-signed APK, which like the website APK is not from Play.
 
 ### 2.2 When Play Integrity is unavailable: every branch
@@ -325,9 +326,19 @@ No traps, self-reporting or attestation anywhere. Telemetry-like paths: media3 M
 ## 9. Consequences for a self-signed fork
 
 - **`params.data`** changes with any non-Telegram key. Only spoofing Telegram's hash hides it, and a server-requested Play Integrity verdict still exposes the real cert.
-- **Breaks with your own key:** passkeys and telegram.org App Links (`assetlinks.json` pins `49C1…`), SMS Retriever autofill, Firebase phone verification, push (§1.5, worked around for `.web`: [PUSH.md](PUSH.md)), and the updater (an official APK won't install over a fork). Set `SUPPORTS_PASSKEYS`/`SUPPORTS_FPNV=false`.[^sup]
+- **Breaks with your own key:** passkeys and telegram.org App Links (`assetlinks.json` pins `49C1…`), SMS Retriever autofill, Firebase phone verification, Google Sign-In for login email (not tested), push (§1.5, worked around: [PUSH.md](PUSH.md)), and the updater (an official APK won't install over a fork; Valegram's update buttons open its releases page). Upstream advises `SUPPORTS_PASSKEYS`/`SUPPORTS_FPNV=false`;[^sup] Valegram leaves the first on, because turning it off drops a request the official login screen always sends.
 - **`installer`:** matches the official value if users install and update through the system package installer (§1.3).
-- **New `applicationId`:** needs its own `google-services.json`, and Telegram can't push to that project either. Keeping `org.telegram.messenger.web` makes FCM registration under Telegram's sender fail with your cert (§1.5), unless Firebase is shown the official one ([PUSH.md](PUSH.md)).
+- **New `applicationId`:** Valegram installs as `org.valegram`, so it runs next to the official app and can be registered with Android developer verification. Push keeps working under Telegram's Firebase project as long as Firebase is shown the official package and certificate ([PUSH.md](PUSH.md)). Everything that reports the installed name needs an answer:
+  - **WebView** sends it as `X-Requested-With` with every request. Replaced, see [WEBVIEW.md](WEBVIEW.md).
+  - **Custom Tabs** with a session make Chrome send `Referer: android-app://<package>/`. Replaced through `EXTRA_REFERRER`. On Android 11+ the app cannot see the browser, so there is normally no session and no referrer, in the official app too.
+  - **Notification sounds:** a custom tone that has not finished uploading is sent to Telegram as a local path, which contains the installed name. Rewritten.
+  - **Passkeys:** the credential provider signs the caller's package and certificate into the data sent to Telegram, and nothing can rewrite that. Valegram still sends the first request of each flow, then stops before asking the provider.
+  - **Phone number verification through Firebase** has the same problem, so `SUPPORTS_FPNV` is `false`. Telegram sees what it sees from a phone whose SIM is not supported.
+  - **ML Kit** (language detection, sticker cutouts) names the installed package in the usage events it sends to Google. Not replaced: Play services already knows the name.
+  - **Screenshots:** some Android skins, MIUI for one, put the foreground app's package in the file name, and sending the screenshot as a file sends that name. Not replaced, not tested.
+  - **Files opened in a browser:** scripts in an `.html` file from a chat can read `location.href`, whose `content://` authority and path contain the installed name. Not replaced.
+  - **Apps opened from a link** can read `android-app://org.valegram` as the referrer. Not replaced.
+  - **Contacts:** the account type and the contact-row MIME types use `org.valegram`, or both apps would edit the same rows.
 - **Own `api_id`:** the README asks for one,[^readme] but it self-identifies the fork (§1.1).
 - **License:** tinyasr is GPL-3.0+ and tinylid is unlicensed at `5fea3f0`, so the APK is effectively GPLv3.
 - **Removing opaque code:** drop or stub the Maven SDKs and `DynamiteModule` users; replace ML Kit language-id; drop the `.aar`; rebuild the Rust archives from a fixed path; set `setUsePlatformDiagnostics(false)`; pin a hash for downloaded speech models.

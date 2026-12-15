@@ -117,7 +117,8 @@ quietly injected anything. It does not prove the inputs are trustworthy:
 1. Run the Forgejo `repro` workflow with `providers: hetzner+vultr` on the release commit. The
    `verify` job fails on the first run of a new version, because no record lists the hash yet.
 2. Commit `repro/<version>-<code>/stripped.sha256` with the agreed value, and a builder record per
-   provider taken from the run.
+   provider taken from the run. For a second Valegram release of the same Telegram version, add the
+   release number (`repro/13.4.6-74219-2`) and keep the first directory.
 3. Push the tag. The GitHub workflow runs on tags matching `valegram-*` and confirms the same hash
    from outside.
 4. Sign the APK with build-tools 34.0.0, `--v1 true --v2 true --v3-signing-enabled false

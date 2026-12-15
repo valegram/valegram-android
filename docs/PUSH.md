@@ -14,8 +14,8 @@ That registration starts with a Firebase Installations (FIS) call, which carries
 - `X-Android-Cert` — SHA-1 of the signing certificate.
 
 Google rejects a pair it does not know (the project's registered apps or the API key's Android
-restriction; the measurement does not say which). Valegram ships upstream's application ids but is
-signed with a key that is not Telegram's, so the pair does not match and the call fails. Measured
+restriction; the measurement does not say which). Valegram installs as `org.valegram` and is signed
+with a key that is not Telegram's, so neither half matches and the call fails. Measured
 against the live endpoint on 2026-12-14, with upstream's unchanged API key and app id for
 `org.telegram.messenger.web`:
 
@@ -35,21 +35,26 @@ client receives nothing while it is not connected.
 
 `TMessagesProj/src/main/java/org/telegram/messenger/fork/` takes the approach of Open Grind's FCM
 service (MIT, <https://git.opengrind.org/open-grind/fcm-service>, which spoofs Grindr's package and
-certificate for its own add-on): initialize Firebase with a context whose `PackageManager` reports
-the official release certificate for this package, so the cert header matches what the project has
+certificate for its own add-on): initialize Firebase with a context that shows the installations
+client the official package name and release certificate, so both headers match what the project has
 registered.
 
-- `DelegatingPackageManager` — forwards every abstract `PackageManager` method (public API 36) to the
-  platform one. Non-abstract overloads — the API 33 `*Flags` variants, `hasSigningCertificate`,
-  `getInstallSourceInfo` — are not forwarded and throw `UnsupportedOperationException`; nothing in
-  the app's Google libraries calls them.
-- `SpoofedPackageManager` — returns the official certificate in `PackageInfo.signatures`, for
-  `getPackageInfo(String, int)` on this package when the platform filled `signatures`. It edits a
-  `Parcel` copy, because Android 11+ hands out the instance from its process-wide `PackageInfo`
-  cache. `signingInfo`, the `VersionedPackage` overload and every other query return real data, so a
-  call with both signature flags gets the official `signatures` and the real `signingInfo`.
+- `DelegatingPackageManager` — forwards the public API 36 `PackageManager` methods to the platform one,
+  including the non-abstract ones, which would otherwise throw `UnsupportedOperationException`. The
+  four that take `java.util.function` types are left out; nothing here calls them.
+- `SpoofedPackageManager` — answers lookups of `org.telegram.messenger.web` with the installed
+  package's data. `PackageInfo` comes back under the official name, with the official certificate in
+  `signatures` when the caller asked for them. The installer is always
+  `com.google.android.packageinstaller`. It edits a `Parcel` copy, because Android 11+ hands out the
+  instance from its process-wide `PackageInfo` cache. `signingInfo` stays real, and so does every
+  answer about `org.valegram`. reCAPTCHA ([AUDIT.md](AUDIT.md) §2.1) and WebView
+  ([WEBVIEW.md](WEBVIEW.md)) use the same class.
 - `SpoofedContext` — an `Application` facade that hands out that `PackageManager` and returns itself
-  as the application context (Firebase keeps whatever context it is initialized with). `Context`
+  as the application context (Firebase keeps whatever context it is initialized with).
+  `getPackageName()` returns the official name only while `FirebaseInstallationServiceClient` is on the
+  call stack: component discovery, Play services registration and message delivery share the context
+  and need the installed name. `proguard-rules.pro` keeps that class from being merged or inlined,
+  which would remove its stack frame. `Context`
   calls reach the real application through `ContextWrapper`; activity lifecycle and component
   callbacks are forwarded explicitly, since the framework dispatches those only to the application it
   created.
@@ -64,8 +69,8 @@ single `PackageManagerWrapper` per process, built from whichever context reaches
 for `getPackageManager()` on every call (play-services-basement 18.9.0). Upstream's
 `PushListenerController.hasServices()` calls `GoogleApiAvailability` with the real application
 context before any token is requested, so without seeding from `attachBaseContext` the real
-certificate is what the FIS request would carry. Our override only rewrites this package's
-signatures, so Play services' own signature checks (which look at `com.google.android.gms`) are
+certificate is what the FIS request would carry. Our override only changes answers about the official
+package name, so Play services' own signature checks (which look at `com.google.android.gms`) are
 unaffected.
 
 `ApplicationLoader.attachBaseContext` calls it, which is the last point before content providers run:
@@ -73,8 +78,10 @@ unaffected.
 upstream's later `FirebaseApp.initializeApp` in `PushListenerController` would return that one. The
 widget engine's isolated process is skipped — it has no providers and no push.
 
-Not changed: `google-services.json`, the API key, app id, project id and sender id, which are read
-from the generated resources exactly as upstream does.
+Not changed: the API key, app id, project id and sender id, which are read from the generated
+resources exactly as upstream does. In `TMessagesProj_AppStandalone/google-services.json` the `.web`
+entry is filed under `org.valegram`, because the Gradle plugin looks entries up by application id;
+that field does not reach the APK.
 
 ## What now goes to Telegram
 
@@ -100,7 +107,7 @@ built from this tree — R8 on, repo dummy key, `org.telegram.messenger.web`, si
 `shared_prefs/userconfing.xml` holds `pushString2 = <fid>:APA91b…` and `pushType = 2`
 (`PUSH_TYPE_FIREBASE`). The re-signed official APK measured in §1.5 of [AUDIT.md](AUDIT.md) stored
 `__FIREBASE_FAILED__` under the same conditions. With no account there is no `registerDevice` and no
-delivered push, so neither was tested.
+delivered push, so neither was tested then.
 
 Same emulator, same day, clean install each: this build and the official website APK produce the
 same Google-facing traffic. Both send two `POST
@@ -119,25 +126,26 @@ A standalone probe (the same four classes, dummy-signed as `org.telegram.messeng
 certificate hash Play services hands to Firebase after the seeding: `9723e583…1f8f`, the official
 one, even when asked with the real application context.
 
+As `org.valegram` (2026-12-15), next to the official website APK on an Android 15 emulator: both apps
+sent the same FIS requests except for the random `fid`, both got a token, and every `native_init`
+argument matched except the local files path and the placeholder's timestamp. On a Samsung phone with a
+signed-in account, the process was killed, Android started it again for
+`com.google.firebase.iid.FirebaseInstanceIdReceiver`, and the message notification appeared. Telegram
+therefore does not restrict its pushes to its own package name.
+
 ## Scope and limits
 
-- The certificate in `PushFirebase` is keyed by package, not by build type: every variant built as
-  `org.telegram.messenger.web` gets it (`TMessagesProj_AppStandalone` `standalone` and `debug`,
-  `TMessagesProj_App` `standalone`). `org.telegram.messenger` (`TMessagesProj_App` `release`, Huawei)
-  and `org.telegram.messenger.beta` (`TMessagesProj_App` `debug`) have no entry and behave as before:
-  Firebase auto-initializes normally and FIS answers 403. Add an entry only from a certificate
-  extracted from the matching official APK.
-- The spoof changes this package's `GET_SIGNATURES` results process-wide, for anything reading them
-  through `Wrappers` — in this dependency set only `firebase-installations`. The OS, Play services
-  and every signature check outside that path still see the real signer.
-- The FCM token itself is minted by Play services, out of process, which identifies the caller
-  through an unforgeable `PendingIntent` and reads the real certificate. Google therefore holds the
-  official certificate for the FIS installation and the real one for the token registration.
-  Telegram sees only the opaque token; Google's Instance ID info API, the one documented way to
-  resolve a token to its `appSigner`, no longer lists that field and shuts down on 2027-09-29. Not
-  fixable from inside the app.
-- `SpoofedPackageManager` only covers `getPackageInfo(String, int)` with `GET_SIGNATURES`. A Firebase
-  SDK that moves to `GET_SIGNING_CERTIFICATES` / `PackageInfo.signingInfo` would read the real
+- `PushFirebase` acts only in builds installed as `org.valegram` (`TMessagesProj_AppStandalone`) or
+  `org.telegram.messenger.web` (`TMessagesProj_App` `standalone`). `org.telegram.messenger`
+  (`TMessagesProj_App` `release`, Huawei) and `org.telegram.messenger.beta` (`TMessagesProj_App`
+  `debug`) behave as upstream: Firebase auto-initializes normally and FIS answers 403.
+- The OS, Play services and every check outside the installations call see the real package and signer.
+- **The push token is tied to `org.valegram` at Google.** Play services mints it out of process and
+  identifies the caller itself, so Google holds the official identity for the FIS installation and the
+  real package and certificate for the token. Telegram receives only the opaque token, but as the
+  sender it can ask Google's Instance ID info API which application a token belongs to, until that API
+  shuts down on 2027-09-29. Whether Telegram does is unknown. Not fixable from inside the app.
+- `signingInfo` is never changed. A Firebase SDK that moves from `GET_SIGNATURES` to `GET_SIGNING_CERTIFICATES` / `PackageInfo.signingInfo` would read the real
   certificate again and push would stop working. `SigningInfo` can be built with chosen certificates
   through the public API only on API 35+; below that the case needs reflection or a `Parcel`.
 - Working FCM with Play Integrity failing as `PLAY_STORE_NOT_FOUND` (§1 of [AUDIT.md](AUDIT.md))
