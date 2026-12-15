@@ -6,34 +6,41 @@ import android.content.pm.Signature;
 import android.os.Parcel;
 
 /**
- * Reports the given certificate in {@link PackageInfo#signatures} for {@code getPackageInfo(String,
- * int)} calls on this package that asked for signatures. {@code signingInfo} and every other query
- * are answered by the platform, so a call with both signature flags gets the official
- * {@code signatures} and the real {@code signingInfo}.
+ * Answers {@code getPackageInfo(String, int)} for the official package name with the installed
+ * package's info, renamed and, if signatures were asked for, carrying the given certificate in
+ * {@link PackageInfo#signatures}. {@code signingInfo} stays real. The platform is never asked about
+ * the official name: it would throw, or describe the official app if that is installed too.
  */
 final class SpoofedPackageManager extends DelegatingPackageManager {
 
-    private final String packageName;
+    private final String installedPackage;
     private final Signature signature;
 
-    SpoofedPackageManager(PackageManager base, String packageName, String certificateHex) {
+    SpoofedPackageManager(PackageManager base, String installedPackage, String certificateHex) {
         super(base);
-        this.packageName = packageName;
+        this.installedPackage = installedPackage;
         this.signature = new Signature(decodeHex(certificateHex));
     }
 
     @Override
     @SuppressWarnings("deprecation")
     public PackageInfo getPackageInfo(String name, int flags) throws NameNotFoundException {
-        final PackageInfo info = base.getPackageInfo(name, flags);
-        if (!packageName.equals(name) || info == null || info.signatures == null) {
-            return info;
+        if (!OfficialIdentity.PACKAGE.equals(name)) {
+            return base.getPackageInfo(name, flags);
         }
         // Android 11+ returns the instance from its process-wide PackageInfo cache, so editing it
-        // in place would show the official certificate to every other reader in the process.
-        final PackageInfo copy = copyOf(info);
-        copy.signatures = new Signature[] { signature };
+        // in place would show the official identity to every other reader in the process.
+        final PackageInfo copy = copyOf(base.getPackageInfo(installedPackage, flags));
+        copy.packageName = OfficialIdentity.PACKAGE;
+        if (copy.signatures != null) {
+            copy.signatures = new Signature[] { signature };
+        }
         return copy;
+    }
+
+    @Override
+    public String getInstallerPackageName(String name) {
+        return base.getInstallerPackageName(OfficialIdentity.PACKAGE.equals(name) ? installedPackage : name);
     }
 
     private static PackageInfo copyOf(PackageInfo info) {

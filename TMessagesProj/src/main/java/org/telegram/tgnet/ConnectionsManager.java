@@ -669,7 +669,7 @@ public class ConnectionsManager extends BaseController {
         installer = "com.google.android.packageinstaller";
         String packageId = "";
         try {
-            packageId = ApplicationLoader.applicationContext.getPackageName();
+            packageId = org.telegram.messenger.fork.OfficialIdentity.PACKAGE;
         } catch (Throwable ignore) {
 
         }
