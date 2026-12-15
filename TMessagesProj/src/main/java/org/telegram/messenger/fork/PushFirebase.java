@@ -25,8 +25,6 @@ import com.google.firebase.FirebaseApp;
  */
 public final class PushFirebase {
 
-    private static final String FORK_PACKAGE = "org.valegram";
-
     /**
      * Signing certificate (DER) of the official org.telegram.messenger.web builds from
      * telegram.org/dl/android/apk: CN=Nikolay Kudashov, SHA-1
@@ -34,7 +32,7 @@ public final class PushFirebase {
      * 49C1522548EBACD46CE322B6FD47F6092BB745D0F88082145CAF35E14DCC38E1 — the fingerprint
      * telegram.org/.well-known/assetlinks.json publishes for this package.
      */
-    private static final String WEB_CERTIFICATE =
+    static final String WEB_CERTIFICATE =
             "3082021730820180a0030201020204521f9d49300d06092a864886f70d01010505003050311930170603550407131053" +
             "61696e742d50657465727362757267310b3009060355040a1302564b310b3009060355040b1302564b31193017060355" +
             "040313104e696b6f6c6179204b75646173686f76301e170d3133303832393139313331335a170d333830383233313931" +
@@ -58,7 +56,7 @@ public final class PushFirebase {
      */
     public static void initialize(Context application) {
         final String installedPackage = application.getPackageName();
-        if (!FORK_PACKAGE.equals(installedPackage) && !OfficialIdentity.PACKAGE.equals(installedPackage)) {
+        if (!OfficialIdentity.FORK_PACKAGE.equals(installedPackage) && !OfficialIdentity.PACKAGE.equals(installedPackage)) {
             return;
         }
         try {

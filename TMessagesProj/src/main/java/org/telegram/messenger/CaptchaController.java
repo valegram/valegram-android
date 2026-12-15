@@ -5,6 +5,7 @@ import android.app.Activity;
 import com.google.android.recaptcha.Recaptcha;
 import com.google.android.recaptcha.RecaptchaAction;
 
+import org.telegram.messenger.fork.RecaptchaApplication;
 import org.telegram.tgnet.ConnectionsManager;
 
 public class CaptchaController {
@@ -40,7 +41,7 @@ public class CaptchaController {
             return;
         }
 
-        Recaptcha.getTasksClient(activity.getApplication(), key_id)
+        Recaptcha.getTasksClient(new RecaptchaApplication(activity.getApplication()), key_id)
             .addOnSuccessListener(client -> {
                 client.executeTask(getAction(action))
                     .addOnSuccessListener(token -> {

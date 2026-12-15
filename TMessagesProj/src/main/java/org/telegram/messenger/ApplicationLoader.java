@@ -19,6 +19,7 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -88,6 +89,18 @@ public class ApplicationLoader extends Application {
         if (!org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()) {
             org.telegram.messenger.fork.PushFirebase.initialize(this);
         }
+    }
+
+    // WebView reads its host application's identity for X-Requested-With from these two. Everyone else
+    // gets the installed package.
+    @Override
+    public String getPackageName() {
+        return org.telegram.messenger.fork.WebViewIdentity.packageName(super.getPackageName());
+    }
+
+    @Override
+    public PackageManager getPackageManager() {
+        return org.telegram.messenger.fork.WebViewIdentity.packageManager(super.getPackageManager(), super.getPackageName());
     }
 
     public static ILocationServiceProvider getLocationServiceProvider() {
