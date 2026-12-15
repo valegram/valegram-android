@@ -119,7 +119,7 @@ public class ChromecastFileServer extends NanoHTTPD {
                     start(NanoHTTPD.SOCKET_READ_TIMEOUT, true);
                     started = true;
                 } catch (IOException e) {
-                    throw new RuntimeException(e);
+                    FileLog.e(e); // the official app holds the port while it casts
                 }
             }
         }
