@@ -305,14 +305,7 @@ public class BlockingUpdateView extends FrameLayout implements NotificationCente
         NotificationCenter.getInstance(accountNum).addWeakObserver(this, NotificationCenter.fileLoadProgressChanged);
         if (check && ApplicationLoader.isStandaloneBuild()) {
             TLMethod_help_getAppUpdate req = new TLMethod_help_getAppUpdate();
-            try {
-                req.source = ApplicationLoader.applicationContext.getPackageManager().getInstallerPackageName(ApplicationLoader.applicationContext.getPackageName());
-            } catch (Exception ignore) {
-
-            }
-            if (req.source == null) {
-                req.source = "";
-            }
+            req.source = "com.google.android.packageinstaller";
             ConnectionsManager.getInstance(accountNum).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 if (response instanceof TLGen_help_AppUpdate_appUpdate) {
                     final TLGen_help_AppUpdate_appUpdate res = (TLGen_help_AppUpdate_appUpdate) response;
