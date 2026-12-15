@@ -151,7 +151,7 @@ public class BlockingUpdateView extends FrameLayout implements NotificationCente
                         showProgress(true);
                     }
                 } else if (appUpdate.url != null) {
-                    Browser.openUrl(getContext(), appUpdate.url);
+                    ApplicationLoader.applicationLoaderInstance.openApkInstall((Activity) getContext(), null);
                 }
             } else if (BuildVars.isHuaweiStoreApp()){
                 Browser.openUrl(context, BuildVars.HUAWEI_STORE_URL);
