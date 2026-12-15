@@ -97,3 +97,6 @@
 # Use -keep to explicitly keep any other classes shrinking would remove
 #-dontoptimize
 #-dontobfuscate
+
+# fork/SpoofedContext recognizes this client by its stack frames, so it must not be merged or inlined.
+-keep,allowobfuscation class com.google.firebase.installations.remote.FirebaseInstallationServiceClient { *; }

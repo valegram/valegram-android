@@ -5,6 +5,8 @@ import android.content.ComponentCallbacks;
 import android.content.Context;
 import android.content.pm.PackageManager;
 
+import com.google.firebase.installations.remote.FirebaseInstallationServiceClient;
+
 /**
  * An {@link Application} facade that hands out a {@link SpoofedPackageManager} and returns itself as
  * the application context, because Firebase keeps the context it is initialized with and resolves
@@ -12,8 +14,13 @@ import android.content.pm.PackageManager;
  * application through {@link android.content.ContextWrapper}; activity lifecycle and component
  * callbacks are forwarded to it explicitly, since the framework dispatches those only to the
  * application it created. Other {@code Application}-level registries are not forwarded.
+ *
+ * <p>Only the installations client is told the official package name. Component discovery, Play
+ * services registration and message delivery share this context and need the installed one.
  */
 final class SpoofedContext extends Application {
+
+    private static final String INSTALLATIONS_CLIENT = FirebaseInstallationServiceClient.class.getName();
 
     private final PackageManager packageManager;
 
@@ -25,6 +32,16 @@ final class SpoofedContext extends Application {
     @Override
     public Context getApplicationContext() {
         return this;
+    }
+
+    @Override
+    public String getPackageName() {
+        for (StackTraceElement frame : Thread.currentThread().getStackTrace()) {
+            if (INSTALLATIONS_CLIENT.equals(frame.getClassName())) {
+                return OfficialIdentity.PACKAGE;
+            }
+        }
+        return super.getPackageName();
     }
 
     @Override

@@ -13,17 +13,19 @@ import com.google.firebase.FirebaseApp;
  * project. Push has to come from that project either way, because Telegram's servers can only deliver
  * to tokens issued for their sender id.
  *
- * <p>This initializes the default {@link FirebaseApp} with a context that reports the official
- * release certificate of this package for that check, before FirebaseInitProvider claims the default
- * app with the real one. Upstream's google-services values (project, application id, API key, sender
- * id) are used unchanged, straight from the generated resources. Only this package's GET_SIGNATURES
- * results change, and only for readers going through Play services' Wrappers; the token itself is
- * still minted by Play services under the real certificate. See docs/PUSH.md.
+ * <p>This initializes the default {@link FirebaseApp} with a context that shows the installations
+ * client the official package name and release certificate, before FirebaseInitProvider claims the
+ * default app with the real ones. Upstream's google-services values (project, application id, API
+ * key, sender id) are used unchanged, straight from the generated resources. Every other reader sees
+ * the installed package; the token itself is still minted by Play services under the real package and
+ * certificate. See docs/PUSH.md.
  *
  * <p>Approach based on Open Grind's FCM service (MIT), which spoofs Grindr's package and certificate
  * for its own add-on: https://git.opengrind.org/open-grind/fcm-service
  */
 public final class PushFirebase {
+
+    private static final String FORK_PACKAGE = "org.valegram";
 
     /**
      * Signing certificate (DER) of the official org.telegram.messenger.web builds from
@@ -50,17 +52,17 @@ public final class PushFirebase {
     }
 
     /**
-     * Initializes the default FirebaseApp under the official signing identity of this package. Call
-     * from {@code attachBaseContext}, before content providers run. Does nothing for builds whose
-     * package has no known official certificate, leaving upstream's auto-initialization in place.
+     * Initializes the default FirebaseApp under the official package name and signing certificate.
+     * Call from {@code attachBaseContext}, before content providers run. Does nothing for other
+     * packages, leaving upstream's auto-initialization in place.
      */
     public static void initialize(Context application) {
-        final String certificate = certificateFor(application.getPackageName());
-        if (certificate == null) {
+        final String installedPackage = application.getPackageName();
+        if (!FORK_PACKAGE.equals(installedPackage) && !OfficialIdentity.PACKAGE.equals(installedPackage)) {
             return;
         }
         try {
-            final SpoofedContext context = new SpoofedContext(application, certificate);
+            final SpoofedContext context = new SpoofedContext(application, WEB_CERTIFICATE);
             // The installations client reads the signature through Play services' PackageManagerWrapper,
             // and Wrappers builds exactly one per process from whichever context reaches it first. Seed
             // it here, before anything else in the process can (GoogleApiAvailability would, in
@@ -70,12 +72,5 @@ public final class PushFirebase {
         } catch (Throwable error) {
             Log.e("Valegram", "Firebase init under the official signing identity failed", error);
         }
-    }
-
-    private static String certificateFor(String packageName) {
-        if ("org.telegram.messenger.web".equals(packageName)) {
-            return WEB_CERTIFICATE;
-        }
-        return null;
     }
 }
