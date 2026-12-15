@@ -1,0 +1,46 @@
+builder: GitHub Actions, github-hosted runner in the GitHub mirror
+date: 2026-12-15
+commit: 85add1163d9a6f37490da37cc05a8d83d55f10d1
+run: https://github.com/valegram/valegram-android/actions/runs/49517337955
+host: ubuntu-24.04 x86_64, 4 vCPU / 15 GB, 118 GiB free after cleanup
+base image: docker.io/library/gradle:9.9.2-jdk17@sha256:d66c9f700fc22daad6c5f1f03e34c5e46e7ae95f575e8ae26e08a6939963ae04
+command: gradle --max-workers=4 :TMessagesProj_AppStandalone:assembleAfatStandalone --stacktrace
+duration: 1h 18s for the Gradle build
+strip tool: 2b520dbff2500257c0039f2ab2dd5e352ba067c3dd67ded330aebf41f8ca92a7  Tools/apk-strip-signature.py
+strip result: 7345 entries kept, 3 dropped
+
+922ea3ff88735ef0ea49b88a24b485441266d6368d14c768b403cc42e029f194  afat-standalone-stripped.apk
+
+A SLSA provenance attestation covers this artifact, signed through sigstore by GitHub's workflow
+identity. Anyone holding a stripped APK with the hash above can check it without trusting this
+record:
+
+    gh attestation verify afat-standalone-stripped.apk --repo valegram/valegram-android
+
+Verified on 2026-12-15 against the maintainer's own copy of the stripped APK, which is byte-identical.
+The attestation names predicateType https://slsa.dev/provenance/v1, repository
+github.com/valegram/valegram-android, commit 85add1163d9a6f37490da37cc05a8d83d55f10d1, builder
+.github/workflows/reproducible.yml@refs/heads/master, runnerEnvironment github-hosted.
+
+The attestation binds the artifact to the GitHub mirror's commit, not to the Forgejo repository, and
+it covers the stripped APK rather than the signed release APK. It says this runner built these bytes
+from that source; it says nothing about whether the source or the toolchain deserve trust.
+
+Second run, on the release tag itself:
+
+run: https://github.com/valegram/valegram-android/actions/runs/49534108091
+trigger: push of tag valegram-13.4.6-1
+commit: ea9852a6b0492f4ce3978151d9aae5a2e3a9cc10
+duration: 1h 15m 14s for the Gradle build
+
+922ea3ff88735ef0ea49b88a24b485441266d6368d14c768b403cc42e029f194  afat-standalone-stripped.apk
+
+Its attestation (https://github.com/valegram/valegram-android/attestations/81625623) is signed from
+refs/tags/valegram-13.4.6-1, so it can be checked against the tag rather than against any build in
+the repository:
+
+    gh attestation verify afat-standalone-stripped.apk --repo valegram/valegram-android \
+        --source-ref refs/tags/valegram-13.4.6-1
+
+Verified 2026-12-15 against the stripped copy of the published release APK: exit 0. The same command
+with a ref that never built these bytes exits 1.

@@ -61,11 +61,15 @@ You need an x86_64 Linux machine with podman or docker, 40 GB of free disk and a
 ```
 git init valegram && cd valegram
 git remote add origin https://git.hloth.dev/valegram/valegram-android.git
-git fetch --depth 1 origin ae6f25cf758076b7fee0ad054c3c264c239e9f39
+git fetch --depth 1 origin refs/tags/valegram-13.4.6-1
 git checkout FETCH_HEAD
 git submodule update --init --recursive --depth 1
 sh ci/repro-build.sh /tmp/valegram-out 4
 ```
+
+The commits named under `repro/13.4.6-74219/` are from the history before the fork's commits were
+squashed on 2026-12-17, which the tag `archive/master-2026-12-17` keeps. The release tag marks the same
+sources in the squashed history.
 
 The script prints the SHA-256 of the stripped APK. Compare it with
 `repro/13.4.6-74219/stripped.sha256`. To check the published APK rather than a record, strip that too
@@ -85,7 +89,9 @@ Four details decide whether the bytes match, and the script handles all four:
    header with alignment records, which changes the stripped bytes without changing the contents.
    This matters only when producing a comparable signed APK, not for the rebuild itself.
 
-Gradle's worker count and heap do not change the output. If a builder runs out of memory, give it a
+Gradle's worker count does not change the output: the 13.4.6 record holds one build on 16 cores with
+`--max-workers=12` and one on 8 cores with `--max-workers=4`, byte for byte identical. The heap is
+expected to behave the same way but has not been varied. If a builder runs out of memory, give it a
 bigger box rather than a smaller heap, so the command line stays the same everywhere.
 
 ## What agreement proves, and what it does not

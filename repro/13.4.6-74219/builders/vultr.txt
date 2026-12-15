@@ -1,0 +1,33 @@
+builder: vultr, Forgejo Actions on a rented ephemeral VM
+date: 2026-12-15
+commit: 94ffedf0008665064901cd343a8752efcf1c126b
+run: https://git.hloth.dev/valegram/valegram-android/actions/runs/2 (task 413, job 415)
+host: debian-12 x86_64, label ["debian", "8c16g", "vultr"]
+  (one of vhp-8c-16gb-amd, vhp-12c-24gb-amd or vhp-8c-16gb-intel; not read off the VM itself)
+base image: docker.io/library/gradle:9.9.2-jdk17@sha256:d66c9f700fc22daad6c5f1f03e34c5e46e7ae95f575e8ae26e08a6939963ae04
+command: gradle --max-workers=4 :TMessagesProj_AppStandalone:assembleAfatStandalone --stacktrace
+strip tool: 2b520dbff2500257c0039f2ab2dd5e352ba067c3dd67ded330aebf41f8ca92a7  Tools/apk-strip-signature.py
+
+922ea3ff88735ef0ea49b88a24b485441266d6368d14c768b403cc42e029f194  afat-standalone-stripped.apk
+
+The hetzner builder in the same run produced a byte-identical artifact from the same commit, and the
+artifact's embedded META-INF/version-control-info.textproto reads NO_VALID_GIT_FOUND.
+
+This run's `verify` job failed, so the cross-builder comparison did not run inside CI. The two
+artifacts were instead downloaded from the Forgejo artifact store and compared by hand with
+ci/verify-builds.sh, which agreed. The run therefore records two matching builders, not a passing
+gate. The first passing gate is the run below.
+
+Third commit to produce these bytes, after ae6f25cf7 (maintainer) and 85add1163 (hetzner, github).
+
+Second run, with the gate passing:
+
+run: https://git.hloth.dev/valegram/valegram-android/actions/runs/3 (tasks 415 hetzner, 416 vultr, 417 verify)
+commit: 8fd20b619, the same for both builders
+
+922ea3ff88735ef0ea49b88a24b485441266d6368d14c768b403cc42e029f194  afat-standalone-stripped.apk
+
+The earlier `verify` failure was a checkout bug: the job fetched the branch tip at depth 1 and then
+looked for the dispatched commit, which a push during the build had moved off the tip. 8fd20b619
+fetches the dispatched commit itself. Both builders' artifacts and the one `verify` published were
+also downloaded and hashed by hand, with the same result.
