@@ -51,7 +51,7 @@ API 30+ reads `InstallSourceInfo.getInitiatingPackageName()`, falling back to `g
 | Store using the session API (Aurora, Obtainium)  | that store's package                                                              | n/a                                  | AOSP     |
 | API < 30                                         | adb `""`; UI installs: the package installer                                      | n/a                                  | AOSP     |
 
-`help.getAppUpdate.source` also sends `getInstallerPackageName()`.[^src]
+`help.getAppUpdate.source` also sends `getInstallerPackageName()`,[^src] the *installing* package rather than the initiating one. Verified on the official APK (Android 15): both are `com.google.android.packageinstaller` after an install from the Files app, but `adb install` gives `null` (sent as `""`) against `com.android.shell`. Valegram pins both fields to `com.google.android.packageinstaller`.
 
 Update rows verified on the emulator, network off: spawned the official APK under Frida, called the real updater `ApplicationLoaderImpl.t(Activity, Document)` (R8's name for `openApkInstall`) on an APK at its cache path, confirmed the system "Update" dialog, then read `dumpsys package` and `native_init`'s `installer` argument after relaunch.
 
