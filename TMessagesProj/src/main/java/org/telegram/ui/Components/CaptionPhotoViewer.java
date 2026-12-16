@@ -199,6 +199,24 @@ public class CaptionPhotoViewer extends CaptionContainerView {
         super.setText(text);
     }
 
+    private boolean aiHidden;
+
+    public void setSecretChat(boolean secretChat) {
+        final boolean hidden = secretChat || !UserConfig.getInstance(currentAccount).isPremium();
+        if (aiHidden == hidden) return;
+        aiHidden = hidden;
+        final boolean visible = shownAiButton && !hidden;
+        aiButton.animate().cancel();
+        aiButton.setVisibility(visible ? View.VISIBLE : View.GONE);
+        aiButton.setAlpha(visible ? 1.0f : 0.0f);
+        aiButton.setScaleX(visible ? 1.0f : 0.6f);
+        aiButton.setScaleY(visible ? 1.0f : 0.6f);
+        if (!visible && aiHint != null) {
+            aiHint.hide();
+            aiHint = null;
+        }
+    }
+
     private final AnimatedFloat lineCountAnimated = new AnimatedFloat(this, 0, 350, CubicBezierInterpolator.EASE_OUT_QUINT);
 
     private final AnimatedFloat moveButtonAnimated = new AnimatedFloat(this, 0, 350, CubicBezierInterpolator.EASE_OUT_QUINT);
@@ -536,6 +554,7 @@ public class CaptionPhotoViewer extends CaptionContainerView {
             MessagesController.getInstance(currentAccount).getTonesController().load();
         }
         shownAiButton = show;
+        if (aiHidden || !UserConfig.getInstance(currentAccount).isPremium()) return;
         aiButton.setVisibility(View.VISIBLE);
         aiButton.animate()
             .alpha(show ? 1.0f : 0.0f)
