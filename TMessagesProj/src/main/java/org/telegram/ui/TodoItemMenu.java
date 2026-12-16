@@ -703,8 +703,8 @@ public class TodoItemMenu extends Dialog {
             });
         }
 
-        if (isReactionsAvailable) {
-            final boolean tags = chatActivity.getUserConfig().getClientUserId() == chatActivity.getDialogId();
+        final boolean tags = chatActivity.getUserConfig().getClientUserId() == chatActivity.getDialogId();
+        if (isReactionsAvailable && (!tags || chatActivity.getUserConfig().isPremium())) {
             ReactionsContainerLayout reactionsLayout = new ReactionsContainerLayout(tags ? ReactionsContainerLayout.TYPE_TAGS : ReactionsContainerLayout.TYPE_DEFAULT, chatActivity, getContext(), chatActivity.getCurrentAccount(), resourcesProvider);
             reactionsLayout.forceAttachToParent = true;
             int pad = 22;
