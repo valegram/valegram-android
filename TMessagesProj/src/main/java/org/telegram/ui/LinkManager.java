@@ -1108,7 +1108,7 @@ public class LinkManager {
                     scrollTo("uploadImageRow");
                 return true;
             }
-            if (!TextUtils.isEmpty(third) && ("your-color".equalsIgnoreCase(second) || "color".equalsIgnoreCase(second))) {
+            if (getUserConfig().isPremium() && !TextUtils.isEmpty(third) && ("your-color".equalsIgnoreCase(second) || "color".equalsIgnoreCase(second))) {
                 final PeerColorActivity f = new PeerColorActivity(0);
                 // TODO
                 presentFragment(f);
