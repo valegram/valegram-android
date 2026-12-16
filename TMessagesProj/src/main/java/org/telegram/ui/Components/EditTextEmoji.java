@@ -549,7 +549,7 @@ public class EditTextEmoji extends FrameLayout implements NotificationCenter.Not
             }
             if (editText != null) {
                 int color = editText.getCurrentTextColor();
-                editText.setTextColor(0xffffffff);
+                editText.setTextColor(~color); // setting the same color (white in dark themes) redraws nothing
                 editText.setTextColor(color);
             }
         }
