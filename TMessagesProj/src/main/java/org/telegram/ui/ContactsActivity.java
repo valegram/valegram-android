@@ -95,6 +95,7 @@ import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.FlickerLoadingView;
 import org.telegram.ui.Components.FragmentFloatingButton;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.PermissionRequest;
 import org.telegram.ui.Components.RecyclerAnimationScrollHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
@@ -512,6 +513,13 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
 
                 if (row < 0 || section < 0) {
                     return;
+                }
+                if (section == 0 && listViewAdapter.needSyncContacts) {
+                    if (row == 0) {
+                        askForPermissons(true);
+                        return;
+                    }
+                    row--;
                 }
 
                 //if (view instanceof InviteUserCell) {
@@ -1075,7 +1083,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
     @Override
     public void onBecomeFullyVisible() {
         super.onBecomeFullyVisible();
-        if (checkPermission && Build.VERSION.SDK_INT >= 23) {
+        if (false && checkPermission && Build.VERSION.SDK_INT >= 23) {
             Activity activity = getParentActivity();
             if (activity != null) {
                 checkPermission = false;
@@ -1158,7 +1166,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                             .putBoolean("askAboutContacts", askAboutContacts = false)
                             .putBoolean("askAboutContacts2", false)
                             .apply();
-                        if (SystemClock.elapsedRealtime() - permissionRequestTime < 200) {
+                        if (SystemClock.elapsedRealtime() - permissionRequestTime < 1000 && !PermissionRequest.canAskPermission(Manifest.permission.READ_CONTACTS)) {
                             try {
                                 Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
                                 Uri uri = Uri.fromParts("package", ApplicationLoader.applicationContext.getPackageName(), null);

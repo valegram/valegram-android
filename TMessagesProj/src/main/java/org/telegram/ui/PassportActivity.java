@@ -1159,7 +1159,7 @@ public class PassportActivity extends BaseFragment implements NotificationCenter
                             @Override
                             public void onError(String error, String text) {
                                 if ("PHONE_VERIFICATION_NEEDED".equals(error)) {
-                                    startPhoneVerification(true, text, finishRunnable, this, delegate);
+                                    startPhoneVerification(false, text, finishRunnable, this, delegate);
                                 } else {
                                     showEditDoneProgress(true, false);
                                 }

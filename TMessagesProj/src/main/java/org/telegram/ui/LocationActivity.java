@@ -618,14 +618,8 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
         locationButton.setContentDescription(getString(R.string.AccDescrMyLocation));
         mapBottomButtons.addView(locationButton, LayoutHelper.createFrame(mapButtonSize, mapButtonSize, Gravity.RIGHT | Gravity.BOTTOM));
         locationButton.setOnClickListener(v -> {
-            if (Build.VERSION.SDK_INT >= 23) {
-                Activity activity = getParentActivity();
-                if (activity != null) {
-                    if (activity.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                        showPermissionAlert(false);
-                        return;
-                    }
-                }
+            if (needLocationPermission()) {
+                return;
             }
             if (!checkGpsEnabled() && locationType != 3) {
                 return;
@@ -671,7 +665,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
         proximityButton.setContentDescription(getString(R.string.AccDescrLocationNotify));
         mapTopButtons.addView(proximityButton, LayoutHelper.createFrame(mapButtonSize, mapButtonSize, Gravity.RIGHT | Gravity.TOP));
         proximityButton.setOnClickListener(v -> {
-            if (getParentActivity() == null || myLocation == null || !checkGpsEnabled() || map == null) {
+            if (needLocationPermission() || getParentActivity() == null || myLocation == null || !checkGpsEnabled() || map == null) {
                 return;
             }
             if (hintView != null) {
@@ -1840,7 +1834,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
     }
 
     private void openShareLiveLocation(boolean expand, int proximityRadius) {
-        if (delegate == null || disablePermissionCheck() || getParentActivity() == null || myLocation == null || !checkGpsEnabled()) {
+        if (delegate == null || disablePermissionCheck() || needLocationPermission() || getParentActivity() == null || myLocation == null || !checkGpsEnabled()) {
             return;
         }
         TLRPC.User user;
@@ -2127,7 +2121,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
         startCompass();
         startLocationUpdates();
 
-        if (checkGpsEnabled && getParentActivity() != null) {
+        if (checkGpsEnabled && messageObject == null && chatLocation == null && getParentActivity() != null) {
             checkGpsEnabled = false;
             checkGpsEnabled();
         }
@@ -2193,6 +2187,20 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
         circleOptions.strokePattern(PATTERN_POLYGON_ALPHA);
         circleOptions.strokeWidth(2);
         proximityCircle = map.addCircle(circleOptions);
+    }
+
+    private boolean needLocationPermission() {
+        final Activity activity = getParentActivity();
+        if (Build.VERSION.SDK_INT < 23 || activity == null || activity.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            return false;
+        }
+        if (checkPermission) {
+            checkPermission = false;
+            activity.requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION}, 2);
+        } else {
+            showPermissionAlert(false);
+        }
+        return true;
     }
 
     private void showPermissionAlert(boolean byButton) {
@@ -2998,7 +3006,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
         fixLayoutInternal(true);
         if (disablePermissionCheck()) {
             checkPermission = false;
-        } else if (checkPermission && Build.VERSION.SDK_INT >= 23) {
+        } else if (checkPermission && messageObject == null && chatLocation == null && Build.VERSION.SDK_INT >= 23) {
             Activity activity = getParentActivity();
             if (activity != null) {
                 checkPermission = false;
