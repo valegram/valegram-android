@@ -46,7 +46,7 @@ import java.util.function.Consumer;
 /**
  * The emoji keyboard of the QR screen's sheet: a glass strip of pack tabs over a grid of custom emoji (the presets, the
  * recent ones and the installed packs). Only animated (Lottie) custom emoji: the theme on the server keeps custom emoji
- * only and the backdrop pattern animates them. Without Premium only the presets are free; the packs show "Unlock".
+ * only and the backdrop pattern animates them. Without Premium only the presets are free and only they are shown.
  * <p>
  * The screen styles it from outside: the strip draws the glass under and the rim over itself
  * ({@link Tabs#underDraw} / {@link Tabs#overDraw}), the grid lets the screen draw under its cells and mask them
@@ -99,6 +99,9 @@ public class QrEmojiPanel extends FrameLayout implements NotificationCenter.Noti
     private final Adapter adapter = new Adapter();
     private final RecyclerAnimationScrollHelper scrollHelper;
     private final Tabs tabs;
+    /** Without Premium only what applies is shown; this unseen grid holds every section, so the same emoji load. */
+    private @Nullable Grid fullGrid;
+    private final FullAdapter fullAdapter = new FullAdapter();
 
     /** A section of the grid: the presets, the recent emoji or a pack. */
     private static final class Section {
@@ -180,6 +183,22 @@ public class QrEmojiPanel extends FrameLayout implements NotificationCenter.Noti
                 }
             }
         });
+        if (!premium) {
+            fullGrid = new Grid(context);
+            final GridLayoutManager fullLayout = new GridLayoutManager(context, spanCount);
+            fullLayout.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+                @Override
+                public int getSpanSize(int position) {
+                    return fullAdapter.getItemViewType(position) == TYPE_HEADER ? spanCount : 1;
+                }
+            });
+            fullGrid.setLayoutManager(fullLayout);
+            fullGrid.setAdapter(fullAdapter);
+            fullGrid.setItemAnimator(null);
+            fullGrid.setClipToPadding(false);
+            fullGrid.setVisibility(INVISIBLE);
+            addView(fullGrid, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        }
         addView(grid, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         tabs = new Tabs(context);
@@ -220,6 +239,19 @@ public class QrEmojiPanel extends FrameLayout implements NotificationCenter.Noti
     }
 
     @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (fullGrid != null) {
+            fullGrid.setPadding(grid.getPaddingLeft(), grid.getPaddingTop(), grid.getPaddingRight(), grid.getPaddingBottom());
+            // without the tabs the grid takes their place, only if the full grid lays out every preset row too (no extra loads)
+            final int content = MeasureSpec.getSize(widthMeasureSpec) - grid.getPaddingLeft() - grid.getPaddingRight();
+            final int span = Math.max(5, content / dp(CELL_DP)), rowH = (content + span - 1) / span;
+            final boolean fits = dp(44) + (PRESETS.length - 1) / span * rowH < MeasureSpec.getSize(heightMeasureSpec) - grid.getPaddingTop();
+            ((MarginLayoutParams) grid.getLayoutParams()).topMargin = tabs.getVisibility() == VISIBLE || !fits ? 0 : -grid.getPaddingTop();
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+    }
+
+    @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         final int content = w - grid.getPaddingLeft() - grid.getPaddingRight();
@@ -227,6 +259,7 @@ public class QrEmojiPanel extends FrameLayout implements NotificationCenter.Noti
         if (span != spanCount) {
             spanCount = span;
             layoutManager.setSpanCount(span);
+            if (fullGrid != null) ((GridLayoutManager) fullGrid.getLayoutManager()).setSpanCount(span);
             // not inside this layout pass: the tabs are rebuilt and need a layout of their own
             post(this::reload);
         }
@@ -423,6 +456,20 @@ public class QrEmojiPanel extends FrameLayout implements NotificationCenter.Noti
             sections.add(new Section(KIND_RECENT, org.telegram.messenger.LocaleController.getString(R.string.RecentlyUsed), 0, recent));
         }
         sections.addAll(packs);
+        final ArrayList<Section> all = new ArrayList<>(sections);
+        if (fullGrid != null) {
+            fullAdapter.set(all);
+            // without Premium only the presets apply: no packs, and only the presets among Recent
+            sections.clear();
+            for (Section s : all) {
+                if (s.kind == KIND_PACK) continue;
+                final ArrayList<TLRPC.Document> free = new ArrayList<>();
+                for (TLRPC.Document d : s.documents) {
+                    if (s.kind == KIND_PRESETS || presetIds.contains(d.id)) free.add(d);
+                }
+                if (!free.isEmpty()) sections.add(new Section(s.kind, s.title, s.setId, free));
+            }
+        }
 
         int position = 0;
         for (Section s : sections) {
@@ -431,7 +478,7 @@ public class QrEmojiPanel extends FrameLayout implements NotificationCenter.Noti
         }
         itemCount = position;
         adapter.notifyDataSetChanged();
-        tabs.setSections(sections);
+        tabs.setSections(all, sections.size());
         tabs.select(sectionAt(firstShownPosition()), false);
     }
 
@@ -715,6 +762,42 @@ public class QrEmojiPanel extends FrameLayout implements NotificationCenter.Noti
         }
     }
 
+    /** Every section as {@link Adapter} would list it with Premium: a title as null, then its emoji. */
+    private final class FullAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+
+        private final ArrayList<TLRPC.Document> items = new ArrayList<>();
+
+        void set(ArrayList<Section> all) {
+            items.clear();
+            for (Section s : all) {
+                if (s.title != null) items.add(null);
+                items.addAll(s.documents);
+            }
+            notifyDataSetChanged();
+        }
+
+        @Override
+        public int getItemCount() {
+            return items.size();
+        }
+
+        @Override
+        public int getItemViewType(int position) {
+            return items.get(position) == null ? TYPE_HEADER : TYPE_EMOJI;
+        }
+
+        @NonNull
+        @Override
+        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            return adapter.onCreateViewHolder(parent, viewType);
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+            if (holder.getItemViewType() == TYPE_EMOJI) ((Cell) holder.itemView).set(items.get(position));
+        }
+    }
+
     /* Tabs */
 
     /** The strip of pack tabs: Recent, then a tab per pack with its first emoji; the active one sits in a white circle. */
@@ -750,7 +833,8 @@ public class QrEmojiPanel extends FrameLayout implements NotificationCenter.Noti
             circle.setColor(TAB_ACTIVE_COLOR);
         }
 
-        void setSections(ArrayList<Section> sections) {
+        /** A tab per section; those after the first {@code shown} stay unseen (their icons load as with all shown). */
+        void setSections(ArrayList<Section> sections, int shown) {
             content.removeAllViews();
             for (int i = 0; i < sections.size(); i++) {
                 final Section s = sections.get(i);
@@ -758,8 +842,10 @@ public class QrEmojiPanel extends FrameLayout implements NotificationCenter.Noti
                 final int index = i;
                 tab.setOnClickListener(v -> scrollToSection(index));
                 tab.setContentDescription(s.title);
+                if (i >= shown) tab.setVisibility(GONE);
                 content.addView(tab, new LinearLayout.LayoutParams(dp(TAB_SIZE_DP + 4), dp(TAB_SIZE_DP)));
             }
+            setVisibility(premium || shown > 1 ? VISIBLE : GONE);
             selected = -1;
             circleX = Float.NaN;
         }

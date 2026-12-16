@@ -586,14 +586,16 @@ public class QrShareActivity extends BaseFragment {
         // top: under the packs island
         if (strip != null) {
             strip.getLocationOnScreen(gridLoc);
-            final float stKb = gridLoc[1] - emojiLoc[1]; // the strip's top in keyboard coordinates
-            final float st = (stKb - oy) / gk, sb = st + (strip.getHeight() + org.telegram.messenger.AndroidUtilities.dp(12)) / gk;
-            if (pickOverlay != null) pickOverlay.setTopClip(stKb + strip.getHeight() - stripInsetBottom);
+            // a hidden strip: the grid fades at the keyboard's top instead
+            final boolean shown = strip.getVisibility() == View.VISIBLE;
+            final float stKb = shown ? gridLoc[1] - emojiLoc[1] : 0, sh = shown ? strip.getHeight() : 0; // the strip's top in keyboard coordinates
+            final float st = (stKb - oy) / gk, sb = st + (sh + org.telegram.messenger.AndroidUtilities.dp(12)) / gk;
+            if (pickOverlay != null) pickOverlay.setTopClip(stKb + sh - stripInsetBottom);
             // the island's own shape is cut: its glass shows the sheet's glass instead (see stripUnder)
             final float sx0 = stripLoc0X(strip, grid) / grid.getScaleX();
             stripCut.set(sx0 + stripRimOut / gk, st + stripInsetTop / gk, sx0 + (strip.getWidth() - stripRimOut) / gk, st + (strip.getHeight() - stripInsetBottom) / gk);
             islandCutPaint.setAlpha(255);
-            c.drawRoundRect(stripCut, stripCut.height() / 2f, stripCut.height() / 2f, islandCutPaint);
+            if (shown) c.drawRoundRect(stripCut, stripCut.height() / 2f, stripCut.height() / 2f, islandCutPaint);
             topFadeM.setScale(1f, sb - st);
             topFadeM.postTranslate(0, st);
             topFade.setLocalMatrix(topFadeM);

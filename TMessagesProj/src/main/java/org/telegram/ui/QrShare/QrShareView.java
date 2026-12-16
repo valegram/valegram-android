@@ -1610,6 +1610,11 @@ public class QrShareView extends View {
         }
     }
 
+    /** Gifts as a theme are for Premium only: without it the island has no gift button. */
+    private int layerCount() {
+        return org.telegram.messenger.UserConfig.getInstance(currentAccount).isPremium() ? 3 : 2;
+    }
+
     private void openLayer(int t) {
         if (!themeEditable) return;
         // gifts as a theme are for Premium only; the colours and the emoji presets are for everyone
@@ -5242,7 +5247,8 @@ public class QrShareView extends View {
         final int br = dp(20);
         shareRect.set(dp(42) - br, cy - br, dp(42) + br, cy + br);
         saveRect.set(w - dp(42) - br, cy - br, w - dp(42) + br, cy + br);
-        tabsRect.set(w / 2f - dp(72), cy - dp(20), w / 2f + dp(72), cy + dp(20));
+        final int layers = layerCount();
+        tabsRect.set(w / 2f - dp(24 * layers), cy - dp(20), w / 2f + dp(24 * layers), cy + dp(20));
         final float bs = lerp(0.6f, 1f, sa) * elemScale(uiK); // side buttons scale out as the island expands (and in with the open)
         if (a > 0) {
             c.save();
@@ -5270,18 +5276,18 @@ public class QrShareView extends View {
         glassButton = true;
         drawGlass(c, tabsRect, dp(20), light, ma);
         glassButton = false;
-        final float seg = tabsRect.width() / 3f;
+        final float seg = tabsRect.width() / layers;
         c.save();
         path.rewind();
         path.addRoundRect(tabsRect, dp(20), dp(20), Path.Direction.CW);
         c.clipPath(path);
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < layers; i++) {
             rect3.set(tabsRect.left + seg * i, tabsRect.top, tabsRect.left + seg * (i + 1), tabsRect.bottom);
             drawRipple(c, RP_TAB + i, rect3, light);
         }
         c.restore();
         final Drawable[] icons = tabIcons;
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < layers; i++) {
             icon(c, icons[i], tabsRect.left + seg * (i + 0.5f), cy, dp(i == 1 ? 24.5f : 22), glassIconColor(), ma); // the smile glyph is optically smaller
         }
         c.restore();
@@ -5363,8 +5369,9 @@ public class QrShareView extends View {
         final float icy = barCY();
         // the spring may overshoot: the shape grows slightly past its final top / edges and settles back
         final float minInset = dp(SHEET_INSET) - dp(3);
-        islandRect.set(Math.max(minInset, lerp(w / 2f - dp(72), sheetRect.left, m)), lerp(icy - dp(20), top, m),
-            Math.min(w - minInset, lerp(w / 2f + dp(72), sheetRect.right, m)), lerp(icy + dp(20), bottom, mc));
+        final int layers = layerCount();
+        islandRect.set(Math.max(minInset, lerp(w / 2f - dp(24 * layers), sheetRect.left, m)), lerp(icy - dp(20), top, m),
+            Math.min(w - minInset, lerp(w / 2f + dp(24 * layers), sheetRect.right, m)), lerp(icy + dp(20), bottom, mc));
         final float rad = Math.min(islandRect.height() / 2f, lerp(dp(20), dp(SHEET_RADIUS), mc));
         glassSheet = mc > 0.5f; // the island grows into the sheet: the sheet rim once it is mostly open
         if (mc >= 0.35f && !cascadeFired && sheetTarget > 0.5f) {
@@ -5397,9 +5404,9 @@ public class QrShareView extends View {
             path.rewind();
             path.addRoundRect(islandRect, rad, rad, Path.Direction.CW);
             c.clipPath(path);
-            final float iseg = dp(144) / 3f;
-            for (int i = 0; i < 3; i++) {
-                final float ix = w / 2f - dp(72) + iseg * (i + 0.5f);
+            final float iseg = dp(48 * layers) / (float) layers;
+            for (int i = 0; i < layers; i++) {
+                final float ix = w / 2f - dp(24 * layers) + iseg * (i + 0.5f);
                 icon(c, tabIcons[i], ix, lerp(icy, icy - dp(10), mc), dp(i == 1 ? 24.5f : 22) * (1f + 0.15f * mc * (i == tab ? 1 : 0)), glassIconColor(), ia);
             }
             c.restore();
@@ -6843,7 +6850,7 @@ public class QrShareView extends View {
             }
             menuTarget = 0;
             if (tabsRect.contains(x, y)) { // a layer tab while the fee menu is open: the menu closes first, then the layer opens
-                final int t = Math.max(0, Math.min(2, (int) ((x - tabsRect.left) / (tabsRect.width() / 3f))));
+                final int t = Math.max(0, Math.min(layerCount() - 1, (int) ((x - tabsRect.left) / (tabsRect.width() / layerCount()))));
                 haptic();
                 postDelayed(() -> openLayer(t), 200);
             }
@@ -6941,7 +6948,7 @@ public class QrShareView extends View {
             return;
         }
         if (themeEditable && hit(tabsRect, x, y)) {
-            final int t = Math.max(0, Math.min(2, (int) ((x - tabsRect.left) / (tabsRect.width() / 3f))));
+            final int t = Math.max(0, Math.min(layerCount() - 1, (int) ((x - tabsRect.left) / (tabsRect.width() / layerCount()))));
             if (menuTarget > 0 || menu > 0.05f) {
                 // the reverse: the fee menu closes first, then the layer opens
                 menuTarget = 0;
@@ -7100,7 +7107,7 @@ public class QrShareView extends View {
             if (!shareHidden && hit(shareRect, x, y)) return RP_SHARE;
             if (!shareHidden && hit(saveRect, x, y)) return RP_SAVE;
             if (themeEditable && hit(tabsRect, x, y))
-                return RP_TAB + Math.max(0, Math.min(2, (int) ((x - tabsRect.left) / (tabsRect.width() / 3f))));
+                return RP_TAB + Math.max(0, Math.min(layerCount() - 1, (int) ((x - tabsRect.left) / (tabsRect.width() / layerCount()))));
         }
         if (sheet > 0.5f && tab == SCENE_GIFT && giftsEmpty() && hit(buyRect, x, y)) return RP_BUY;
         return -1;
