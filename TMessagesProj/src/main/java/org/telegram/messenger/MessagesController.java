@@ -22066,6 +22066,10 @@ public class MessagesController extends BaseController implements NotificationCe
         }
     }
 
+    public boolean richEditorShown() {
+        return richEditorAvailable() && (getUserConfig().isPremium() || richEditorAllowed() && storyEntitiesAllowed());
+    }
+
     /** The news_feed app config: the News main tab offered to this user (else Contacts, and the optional Calls tab, as before it). */
     public boolean newsFeedAllowed() {
         final String v = config.newsFeed.get();

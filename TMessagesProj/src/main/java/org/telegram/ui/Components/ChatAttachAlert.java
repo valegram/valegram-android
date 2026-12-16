@@ -8613,7 +8613,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                 if (plainTextEnabled) {
                     locationButton = buttonsCount++;
                 }
-                if (plainTextEnabled && MessagesController.getInstance(currentAccount).richEditorAvailable()) {
+                if (plainTextEnabled && MessagesController.getInstance(currentAccount).richEditorShown()) {
                     richButton = buttonsCount++;
                 }
 
@@ -8624,10 +8624,10 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                     contactButton = buttonsCount++;
                 }
                 musicButton = buttonsCount++;
-                if (todoEnabled) {
+                if (todoEnabled && UserConfig.getInstance(currentAccount).isPremium()) {
                     todoButton = buttonsCount++;
                 }
-                if (baseFragment instanceof ChatActivity && ((ChatActivity) baseFragment).getChatMode() == 0 && user != null && !paidUser && !user.bot && QuickRepliesController.getInstance(currentAccount).hasReplies()) {
+                if (baseFragment instanceof ChatActivity && ((ChatActivity) baseFragment).getChatMode() == 0 && user != null && !paidUser && !user.bot && QuickRepliesController.getInstance(currentAccount).hasReplies() && UserConfig.getInstance(currentAccount).isPremium()) {
                     quickRepliesButton = buttonsCount++;
                 }
 
