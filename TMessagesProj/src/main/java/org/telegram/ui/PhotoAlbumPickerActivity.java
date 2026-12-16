@@ -8,6 +8,7 @@
 
 package org.telegram.ui;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
@@ -68,12 +69,14 @@ import org.telegram.ui.Components.CombinedDrawable;
 import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.EditTextEmoji;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.PermissionRequest;
 import org.telegram.ui.Components.RadialProgressView;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
 
 import org.telegram.utils.gallery.GallerySnapshot;
 import org.telegram.utils.gallery.GalleryStore;
+import org.telegram.utils.gallery.MediaStoreGallerySource;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -184,6 +187,8 @@ public class PhotoAlbumPickerActivity extends BaseFragment implements Notificati
                     }
                 } else if (id == 2) {
                     openPhotoPicker(null, 0);
+                } else if (id == 3) {
+                    PermissionRequest.requestPermissions(new String[]{Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO}, null);
                 }
             }
         });
@@ -195,6 +200,9 @@ public class PhotoAlbumPickerActivity extends BaseFragment implements Notificati
         ActionBarMenuItem menuItem = menu.addItem(0, R.drawable.ic_ab_other);
         menuItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
         menuItem.addSubItem(1, R.drawable.msg_openin, LocaleController.getString(R.string.OpenInExternalApp));
+        if (MediaStoreGallerySource.isPartialAccess()) {
+            menuItem.addSubItem(3, R.drawable.msg_addphoto, LocaleController.getString(R.string.GalleryAccessSelectMore));
+        }
 
         sizeNotifierFrameLayout = new SizeNotifierFrameLayout(context) {
 

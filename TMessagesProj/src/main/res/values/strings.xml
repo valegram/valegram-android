@@ -10953,6 +10953,7 @@
     <string name="GalleryAccessAllowAccessButton">Allow Access</string>
     <string name="GalleryAccessAllowAccessOpenCamera">Open Camera</string>
     <string name="GalleryAccessAllowAccessCamera">Allow Access to Camera</string>
+    <string name="GalleryAccessSelectMore">Select More Photos</string>
 
     <string name="GiftRarityUncommon">uncommon</string>
     <string name="GiftRarityRare">rare</string>

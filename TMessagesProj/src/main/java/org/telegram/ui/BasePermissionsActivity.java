@@ -15,6 +15,7 @@ import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageLoader;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MediaController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
@@ -22,6 +23,7 @@ import org.telegram.messenger.camera.CameraController;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AlertsCreator;
+import org.telegram.utils.gallery.MediaStoreGallerySource;
 
 public class BasePermissionsActivity extends FragmentActivity {
     public final static int REQUEST_CODE_GEOLOCATION = 2,
@@ -37,6 +39,15 @@ public class BasePermissionsActivity extends FragmentActivity {
 
     protected int currentAccount = -1;
 
+    /** Partial access to photos counts as access: the pickers show what was picked instead of asking again. */
+    @Override
+    public int checkSelfPermission(String permission) {
+        if ((Manifest.permission.READ_MEDIA_IMAGES.equals(permission) || Manifest.permission.READ_MEDIA_VIDEO.equals(permission)) && MediaStoreGallerySource.isPartialAccess()) {
+            return PackageManager.PERMISSION_GRANTED;
+        }
+        return super.checkSelfPermission(permission);
+    }
+
     protected boolean checkPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         if (grantResults == null) {
             grantResults = new int[0];
@@ -45,7 +56,12 @@ public class BasePermissionsActivity extends FragmentActivity {
             permissions = new String[0];
         }
 
-        boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+        boolean granted = grantResults.length > 0 && (grantResults[0] == PackageManager.PERMISSION_GRANTED || checkSelfPermission(permissions[0]) == PackageManager.PERMISSION_GRANTED);
+
+        if (MediaStoreGallerySource.isPartialAccess()) {
+            // the system stores the picked photos on its own thread, possibly after it answered and the app checked the gallery
+            AndroidUtilities.runOnUIThread(MediaController::checkGallery, 1000);
+        }
 
         if (requestCode == 104) {
             if (granted) {

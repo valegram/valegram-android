@@ -1017,7 +1017,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 registerView.imageUpdater.openCamera();
             }
         } else if (requestCode == BasePermissionsActivity.REQUEST_CODE_EXTERNAL_STORAGE_FOR_AVATAR) {
-            if (granted) {
+            if (granted || getParentActivity().checkSelfPermission(permissions[0]) == PackageManager.PERMISSION_GRANTED) {
                 LoginActivityRegisterView registerView = (LoginActivityRegisterView) views[VIEW_REGISTER];
                 registerView.post(() -> registerView.imageUpdater.openGallery());
             }

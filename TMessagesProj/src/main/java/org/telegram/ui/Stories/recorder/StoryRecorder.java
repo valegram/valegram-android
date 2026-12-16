@@ -7331,7 +7331,7 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
                 }
             }
         } else if (requestCode == 114) {
-            if (granted) {
+            if (permissions.length > 0 && activity.checkSelfPermission(permissions[0]) == PackageManager.PERMISSION_GRANTED) {
                 MediaController.loadGalleryPhotosAlbums(0);
                 animateGalleryListView(true);
             } else {

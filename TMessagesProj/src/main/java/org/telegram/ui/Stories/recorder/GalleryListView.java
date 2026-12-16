@@ -4,6 +4,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.LocaleController.getString;
 
+import android.Manifest;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
@@ -83,6 +84,7 @@ import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.FlickerLoadingView;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.PermissionRequest;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.StickerEmptyView;
@@ -90,6 +92,7 @@ import org.telegram.ui.Components.StickerEmptyView;
 import org.telegram.utils.gallery.GalleryItem;
 import org.telegram.utils.gallery.GallerySnapshot;
 import org.telegram.utils.gallery.GalleryStore;
+import org.telegram.utils.gallery.MediaStoreGallerySource;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -1546,6 +1549,7 @@ public class GalleryListView extends FrameLayout implements NotificationCenter.N
     private class HeaderView extends FrameLayout {
 
         public TextView textView;
+        public TextView selectMoreButton;
         public ImageView searchButton;
 
         public HeaderView(Context context, boolean onlyPhotos) {
@@ -1567,6 +1571,15 @@ public class GalleryListView extends FrameLayout implements NotificationCenter.N
             textView.setTypeface(AndroidUtilities.bold());
             textView.setText(getTitle());
             addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 0, 0, onlyPhotos ? 32 : 0, 0));
+
+            selectMoreButton = new TextView(context);
+            selectMoreButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            selectMoreButton.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider));
+            selectMoreButton.setGravity(Gravity.CENTER);
+            selectMoreButton.setPadding(dp(8), 0, dp(8), 0);
+            selectMoreButton.setText(getString(R.string.GalleryAccessSelectMore));
+            selectMoreButton.setOnClickListener(v -> PermissionRequest.requestPermissions(new String[]{Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO}, results -> adapter.notifyDataSetChanged()));
+            addView(selectMoreButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.RIGHT));
         }
     }
 
@@ -1602,6 +1615,8 @@ public class GalleryListView extends FrameLayout implements NotificationCenter.N
             final int viewType = holder.getItemViewType();
             if (viewType == VIEW_TYPE_PADDING) {
                 ((EmptyView) holder.itemView).setHeight(position == 0 ? getPadding() : -1);
+            } else if (viewType == VIEW_TYPE_HEADER) {
+                ((HeaderView) holder.itemView).selectMoreButton.setVisibility(MediaStoreGallerySource.isPartialAccess() ? VISIBLE : GONE);
             } else if (viewType == VIEW_TYPE_ENTRY) {
                 Cell cell = (Cell) holder.itemView;
                 cell.setRounding(position == 2, position == 4);
