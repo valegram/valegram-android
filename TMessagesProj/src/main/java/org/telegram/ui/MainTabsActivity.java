@@ -348,7 +348,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (hasPermission) {
             MessagesController.getGlobalNotificationsSettings().edit().putBoolean("askAboutContacts2", true).apply();
         }
-        if (UserConfig.getInstance(currentAccount).syncContacts && !hasPermission && MessagesController.getGlobalNotificationsSettings().getBoolean("askAboutContacts2", true)) {
+        if (false && UserConfig.getInstance(currentAccount).syncContacts && !hasPermission && MessagesController.getGlobalNotificationsSettings().getBoolean("askAboutContacts2", true)) {
             tabs[INDEX_CONTACTS].setCounter("!", true, true);
         } else {
             tabs[INDEX_CONTACTS].setCounter(null, true, true);

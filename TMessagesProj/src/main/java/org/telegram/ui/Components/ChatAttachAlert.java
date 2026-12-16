@@ -8494,7 +8494,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                     }
                     naturalWidths.put(position, (int) attachButton.glassTabView.measureAttachTabWidth());
                     attachButton.glassTabView.setAdditionalWidth(getAdditionalWidth(position));
-                    attachButton.glassTabView.setCounter(err ? "!" : null, err, false);
+                    attachButton.glassTabView.setCounter(null, false, false);
                     attachButton.glassTabView.setPremiumBadge(needPremium && !UserConfig.getInstance(currentAccount).isPremium());
                     // a recycled button (a rebind of all, e.g. after a permission prompt) takes this tab's selection
                     attachButton.updateCheckedState(false);

@@ -46,6 +46,7 @@ public class PhotoAttachPermissionCell extends FrameLayout {
         imageView2.setScaleType(ImageView.ScaleType.CENTER);
         ThemeBind.colorFilter(imageView2, Theme.key_chat_attachPermissionMark, resourcesProvider, PorterDuff.Mode.MULTIPLY);
         addView(imageView2, LayoutHelper.createFrame(44, 44, Gravity.CENTER, 5, 0, 0, 27));
+        imageView2.setVisibility(GONE);
 
         textView = new TextView(context);
         ThemeBind.textColor(textView, Theme.key_chat_attachPermissionText, resourcesProvider);
