@@ -296,6 +296,7 @@ public class Emoji {
         private static Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
         private static Rect rect = new Rect();
         private boolean invert;
+        private int alpha = 255;
 
         public SimpleEmojiDrawable(DrawableInfo i, boolean invert) {
             info = i;
@@ -338,6 +339,7 @@ public class Emoji {
                     canvas.save();
                     canvas.scale(-1, 1, b.centerX(), b.centerY());
                 }
+                paint.setAlpha(alpha);
                 canvas.drawBitmap(emojiBmp[info.page][info.page2], null, b, paint);
                 if (invert) {
                     canvas.restore();
@@ -352,7 +354,8 @@ public class Emoji {
 
         @Override
         public void setAlpha(int alpha) {
-            paint.setAlpha(alpha);
+            // not into the shared paint: every other emoji would be drawn with it
+            this.alpha = alpha;
         }
 
         @Override

@@ -170,6 +170,7 @@ public class CompoundEmoji {
         private View parent;
         private AnimatedFloat leftUpdateT, rightUpdateT;
         private DrawableInfo newLeft, newRight;
+        private int alpha = 255;
 
         public CompoundEmojiDrawable(DrawableInfo left, DrawableInfo right) {
             this.left = left;
@@ -204,6 +205,7 @@ public class CompoundEmoji {
             }
 
             if (!canvas.quickReject(b.left, b.top, b.right, b.bottom, Canvas.EdgeType.AA)) {
+                paint.setAlpha(alpha);
                 if (newLeft != null) {
                     if (leftUpdateT == null) {
                         leftUpdateT = new AnimatedFloat(0, this::invalidate, 0, 320, CubicBezierInterpolator.EASE_OUT);
@@ -292,7 +294,7 @@ public class CompoundEmoji {
 
         @Override
         public void setAlpha(int alpha) {
-            paint.setAlpha(alpha);
+            this.alpha = alpha;
         }
 
         @Override
