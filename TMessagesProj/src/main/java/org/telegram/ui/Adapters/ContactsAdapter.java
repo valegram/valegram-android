@@ -70,6 +70,7 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
     private boolean isEmpty;
     private boolean hasPhonebook;
     public boolean isEmptyWithMainTabs;
+    public boolean needSyncContacts;
 
     BaseFragment fragment;
 
@@ -250,6 +251,10 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
 
     @Override
     public boolean isEnabled(RecyclerView.ViewHolder holder, int section, int row) {
+        if (section == 0 && needSyncContacts) {
+            if (row == 0) return true;
+            row--;
+        }
         if (isEmptyWithMainTabs) {
             return section == 1 && row > 1;
         }
@@ -319,6 +324,7 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
             //count++;
         }
 
+        needSyncContacts = onlyUsers == 0 && !isAdmin && UserConfig.getInstance(currentAccount).syncContacts && !ContactsController.hasContactsPermission();
         hasPhonebook = !ContactsController.getInstance(currentAccount).phoneBookContacts.isEmpty();
         isEmptyWithMainTabs = isEmpty && needPhonebook && !isAdmin && onlyUsers == 0;
         if (isEmptyWithMainTabs) {
@@ -331,7 +337,7 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
 
     @Override
     public int getCountForSection(int section) {
-        return getCountForSectionInternal(section);
+        return getCountForSectionInternal(section) + (section == 0 && needSyncContacts ? 1 : 0);
     }
 
     private int getCountForSectionInternal(int section) {
@@ -511,6 +517,9 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
                         if (!isAdmin && !needPhonebook) {
                             totalHeight += cellHeight;
                         }
+                        if (needSyncContacts) {
+                            totalHeight += cellHeight;
+                        }
 
                         height -= parent.getPaddingTop();
                         height -= parent.getPaddingBottom();
@@ -542,6 +551,15 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
     public void onBindViewHolder(int section, int position, RecyclerView.ViewHolder holder) {
         if (section == 0 && includeSearch) {
             if (position == 0) return;
+            position--;
+        }
+        if (section == 0 && needSyncContacts) {
+            if (position == 0) {
+                TextCell syncCell = (TextCell) holder.itemView;
+                syncCell.setColors(Theme.key_windowBackgroundWhiteBlackText, Theme.key_windowBackgroundWhiteBlackText);
+                syncCell.setTextAndValueAndColorfulIcon(getString(R.string.SyncContacts), "", false, R.drawable.settings_account, 0xFFF09F1B, 0xFFE18A11, false);
+                return;
+            }
             position--;
         }
         switch (holder.getItemViewType()) {
@@ -644,6 +662,10 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
     public int getItemViewType(int section, int position) {
         if (section == 0 && includeSearch) {
             if (position == 0) return SEARCH_CELL;
+            position--;
+        }
+        if (section == 0 && needSyncContacts) {
+            if (position == 0) return TEXT_CELL;
             position--;
         }
         if (isEmptyWithMainTabs) {

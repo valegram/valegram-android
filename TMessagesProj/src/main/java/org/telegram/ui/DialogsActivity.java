@@ -524,6 +524,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private UndoView[] undoView = new UndoView[2];
     private FilterTabsView filterTabsView;
     private boolean askingForPermissions;
+    private boolean notificationsHintVisible;
     private int searchViewPagerIndex;
     @Nullable
     private SearchViewPager searchViewPager;
@@ -6273,6 +6274,32 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             dialogsHintCellVisible = false;
         }
 
+        notificationsHintVisible = !dialogsHintCellVisible && !isInPreviewMode() && !getMessagesController().isFrozen() && folderId == 0 && communityId == 0 && Build.VERSION.SDK_INT >= 33 && NotificationPermissionDialog.shouldAsk(getParentActivity());
+        if (notificationsHintVisible) {
+            dialogsHintCellVisible = true;
+            dialogsHintCell.clear();
+            dialogsHintCell.setOnClickListener(v -> {
+                final long requestTime = System.currentTimeMillis();
+                PermissionRequest.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, results -> {
+                    if (results.length == 0) {
+                        return;
+                    }
+                    if (results[0] == PackageManager.PERMISSION_GRANTED) {
+                        getNotificationsController().showNotifications();
+                        hideNotificationsHint();
+                    } else if (System.currentTimeMillis() - requestTime < 1000 && !PermissionRequest.canAskPermission(Manifest.permission.POST_NOTIFICATIONS)) {
+                        // too fast for an answer: the system no longer shows its prompt
+                        PermissionRequest.showPermissionSettings(Manifest.permission.POST_NOTIFICATIONS);
+                    }
+                });
+            });
+            dialogsHintCell.setText(getString(R.string.NotificationsPermissionAlertTitle), getString(R.string.NotificationsPermissionAlertSubtitle));
+            dialogsHintCell.setOnCloseListener(v -> {
+                MessagesController.getGlobalMainSettings().edit().putLong("askNotificationsAfter", -2).apply();
+                hideNotificationsHint();
+            });
+        }
+
         if (rightSlidingDialogContainer != null && rightSlidingDialogContainer.hasFragment() || animatorSearchVisible.getValue()) {
             dialogsHintCellVisible = false;
         }
@@ -6282,6 +6309,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         checkCommunityPendingRequestsVisible(true);
         checkUnconfirmedAuthHintCellVisibility();
         checkActiveGiftAuctionsHintCellVisibility();
+    }
+
+    private void hideNotificationsHint() {
+        if (notificationsHintVisible) {
+            notificationsHintVisible = false;
+            topPanelLayout.setViewVisible(dialogsHintCell, false);
+        }
     }
 
     private void checkUnconfirmedAuthHintCellVisibility() {
@@ -7008,6 +7042,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     public void onResume() {
         super.onResume();
         listViewTick();
+        if (notificationsHintVisible && !NotificationPermissionDialog.shouldAsk(getParentActivity())) {
+            hideNotificationsHint();
+        }
         if (dialogStoriesCell != null) {
             dialogStoriesCell.onResume();
         }
@@ -7061,7 +7098,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         return;
                     }
                     afterSignup = false;
-                    if (hasNotNotificationsPermission || hasNotContactsPermission || hasNotStoragePermission) {
+                    if (false && (hasNotNotificationsPermission || hasNotContactsPermission || hasNotStoragePermission)) {
                         askingForPermissions = true;
                         if (hasNotNotificationsPermission && NotificationPermissionDialog.shouldAsk(activity)) {
                             PermissionRequest.requestPermission(Manifest.permission.POST_NOTIFICATIONS, granted -> {
@@ -7094,7 +7131,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                 }, afterSignup && (hasNotContactsPermission || hasNotNotificationsPermission) ? 4000 : 0);
             }
-        } else if (!onlySelect && folderId == 0 && communityId == 0 && XiaomiUtilities.isMIUI() && !XiaomiUtilities.isCustomPermissionGranted(XiaomiUtilities.OP_SHOW_WHEN_LOCKED)) {
+        } else if (false && !onlySelect && folderId == 0 && communityId == 0 && XiaomiUtilities.isMIUI() && !XiaomiUtilities.isCustomPermissionGranted(XiaomiUtilities.OP_SHOW_WHEN_LOCKED)) {
             if (getParentActivity() == null) {
                 return;
             }
@@ -7122,7 +7159,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     .setNegativeButton(getString(R.string.ContactsPermissionAlertNotNow), (dialog, which) -> MessagesController.getGlobalNotificationsSettings().edit().putBoolean("askedAboutMiuiLockscreen", true).commit())
                     .create());
             }
-        } else if (folderId == 0 && communityId == 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && !notificationManager.canUseFullScreenIntent()) {
+        } else if (false && folderId == 0 && communityId == 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && !notificationManager.canUseFullScreenIntent()) {
             if (getParentActivity() == null) {
                 return;
             }
