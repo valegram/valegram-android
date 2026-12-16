@@ -1347,6 +1347,9 @@ public class MessageSendPreview extends Dialog implements NotificationCenter.Not
         if (effectSelector != null || fragment == null) return;
         MessagesController.getInstance(currentAccount).getAvailableEffects();
         effectSelectorContainer = new FrameLayout(context);
+        if (!UserConfig.getInstance(currentAccount).isPremium()) {
+            effectSelectorContainer.setVisibility(View.INVISIBLE); // still laid out, so that the effect icons are requested as usual
+        }
         effectSelectorContainer.setClipChildren(false);
         effectSelectorContainer.setClipToPadding(false);
         effectSelectorContainer.setPadding(0, 0, 0, dp(24));
@@ -1555,7 +1558,7 @@ public class MessageSendPreview extends Dialog implements NotificationCenter.Not
         sendButtonInitialPosition[0] = pos[0];
         sendButtonInitialPosition[1] = pos[1];
 
-        final int heightup = chatListView.getMeasuredHeight() - sendButton.getHeight() + (effectSelector != null ? dp(320) : 0);
+        final int heightup = chatListView.getMeasuredHeight() - sendButton.getHeight() + (effectSelector != null && effectSelectorContainer.getVisibility() == View.VISIBLE ? dp(320) : 0);
         final int top = insets.top + dp(8);
 
         final int heightdown = dp(messageObjects.isEmpty() ? -6 : 48) + (optionsView == null ? 0 : optionsView.getMeasuredHeight());
