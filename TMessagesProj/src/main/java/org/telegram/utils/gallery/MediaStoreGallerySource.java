@@ -1,16 +1,20 @@
 package org.telegram.utils.gallery;
 
 import android.Manifest;
+import android.app.AppOpsManager;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Process;
 import android.provider.MediaStore;
 import android.text.TextUtils;
 
 import androidx.annotation.RequiresApi;
+
+import org.telegram.messenger.ApplicationLoader;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -39,9 +43,29 @@ public final class MediaStoreGallerySource implements GallerySource {
         if (Build.VERSION.SDK_INT >= 33) {
             return context.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED
                 || context.checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) == PackageManager.PERMISSION_GRANTED
-                || context.checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) == PackageManager.PERMISSION_GRANTED;
+                || context.checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) == PackageManager.PERMISSION_GRANTED
+                || isPartialAccess();
         }
         return context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Android 14+: the user gave access only to the photos and videos they picked, MediaStore returns no others. */
+    public static boolean isPartialAccess() {
+        final Context context = ApplicationLoader.applicationContext;
+        return Build.VERSION.SDK_INT >= 34
+            && context.checkSelfPermission(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED
+            && !isGrantedWithAppOp(context, Manifest.permission.READ_MEDIA_IMAGES)
+            && !isGrantedWithAppOp(context, Manifest.permission.READ_MEDIA_VIDEO);
+    }
+
+    /** Limited access chosen before the app declared READ_MEDIA_VISUAL_USER_SELECTED leaves these granted with their app op ignored. */
+    @RequiresApi(34)
+    private static boolean isGrantedWithAppOp(Context context, String permission) {
+        if (context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+            return false;
+        }
+        final int mode = context.getSystemService(AppOpsManager.class).unsafeCheckOpNoThrow(AppOpsManager.permissionToOp(permission), Process.myUid(), context.getOpPackageName());
+        return mode != AppOpsManager.MODE_IGNORED && mode != AppOpsManager.MODE_ERRORED;
     }
 
     @Override
