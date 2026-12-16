@@ -638,7 +638,7 @@ public class EmojiTabsStrip extends ScrollableHorizontalScrollView {
                     currentPackButton.setLock(!isPremium && !free ? true : null, false);
                 } else if (currentType == SelectAnimatedEmojiDialog.TYPE_CHAT_REACTIONS || currentType == SelectAnimatedEmojiDialog.TYPE_SET_REPLY_ICON || currentType == SelectAnimatedEmojiDialog.TYPE_SET_REPLY_ICON_BOTTOM) {
                     currentPackButton.setLock(null, false);
-                } else if (!isPremium && !free) {
+                } else if (!isPremium && !free && currentType != SelectAnimatedEmojiDialog.TYPE_EMOJI_STATUS_CHANNEL && currentType != SelectAnimatedEmojiDialog.TYPE_EMOJI_STATUS_CHANNEL_TOP) {
                     currentPackButton.setLock(true, false);
                 } else if (!this.isInstalled(newPack)) {
                     currentPackButton.setLock(false, false);

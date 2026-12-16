@@ -2653,7 +2653,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
                         pack.needLoadSet = null;
                     }
                     boolean lock = false;
-                    if (type != TYPE_SET_REPLY_ICON && type != TYPE_SET_REPLY_ICON_BOTTOM && type != TYPE_CHAT_REACTIONS) {
+                    if (type != TYPE_SET_REPLY_ICON && type != TYPE_SET_REPLY_ICON_BOTTOM && type != TYPE_CHAT_REACTIONS && type != TYPE_EMOJI_STATUS_CHANNEL && type != TYPE_EMOJI_STATUS_CHANNEL_TOP) {
                         lock = !pack.free && !UserConfig.getInstance(currentAccount).isPremium();
                     }
                     header.setText(pack.set.title, lock);
@@ -4059,6 +4059,9 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
                 if ((type == TYPE_EMOJI_STATUS_CHANNEL_TOP || type == TYPE_EMOJI_STATUS_CHANNEL) && !set.set.channel_emoji_status) {
                     continue;
                 }
+                if (type == TYPE_TOPIC_ICON && MessageObject.isPremiumEmojiPack(set) && !UserConfig.getInstance(currentAccount).isPremium()) {
+                    continue;
+                }
                 if ((set.set.emojis || showStickers) && !installedEmojiSets.contains(set.set.id)) {
                     positionToSection.put(totalCount, packs.size());
                     sectionToPosition.put(packs.size(), totalCount);
@@ -4070,7 +4073,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
                     pack.featured = false;
                     pack.expanded = true;
                     if (type == TYPE_AVATAR_CONSTRUCTOR) {
-                        pack.free = false;
+                        pack.free = true;
                     } else {
                         pack.free = !MessageObject.isPremiumEmojiPack(set);
                     }
@@ -4130,6 +4133,9 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
                 if ((type == TYPE_EMOJI_STATUS_CHANNEL_TOP || type == TYPE_EMOJI_STATUS_CHANNEL) && !set.channel_emoji_status) {
                     continue;
                 }
+                if (type == TYPE_TOPIC_ICON && isPremiumPack && !UserConfig.getInstance(currentAccount).isPremium()) {
+                    continue;
+                }
 
                 positionToSection.put(totalCount, packs.size());
                 sectionToPosition.put(packs.size(), totalCount);
@@ -4141,7 +4147,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
                 pack.installed = installedEmojiSets.contains(set.id);
                 pack.featured = true;
                 if (type == TYPE_AVATAR_CONSTRUCTOR) {
-                    pack.free = false;
+                    pack.free = true;
                 } else {
                     pack.free = !isPremiumPack;
                 }
@@ -4164,7 +4170,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
                     }
                 }
 
-                if (!pack.installed && type != TYPE_AVATAR_CONSTRUCTOR && type != TYPE_SET_REPLY_ICON && type != TYPE_SET_REPLY_ICON_BOTTOM && type != TYPE_CHAT_REACTIONS) {
+                if (!pack.installed && (pack.free || UserConfig.getInstance(currentAccount).isPremium()) && type != TYPE_AVATAR_CONSTRUCTOR && type != TYPE_SET_REPLY_ICON && type != TYPE_SET_REPLY_ICON_BOTTOM && type != TYPE_CHAT_REACTIONS) {
                     positionToButton.put(totalCount, packs.size());
                     totalCount++;
                     rowHashCodes.add(3321 + 13L * set.id);
