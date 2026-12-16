@@ -8000,6 +8000,7 @@ public class EmojiView extends FrameLayout implements
             lockedRecentArray = null;
             ArrayList<String> recent = getRecentEmoji();
             if (emojiTabs != null) {
+                emojiTabs.slotRecentShown = !recent.isEmpty();
                 emojiTabs.showRecent(Math.min(recent.size(), recentShown) > 0);
             }
             itemCount += recent.size();
