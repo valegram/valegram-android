@@ -625,6 +625,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         bottomPanel.addView(aiButton, LayoutHelper.createLinear(44, 44, 0, Gravity.LEFT | Gravity.CENTER_VERTICAL, 0, 0, 8, 0));
         ScaleStateListAnimator.apply(aiButton);
         aiButton.setContentDescription(getString(R.string.AIEditor));
+        aiButton.setVisibility(UserConfig.getInstance(currentAccount).isPremium() ? View.VISIBLE : View.INVISIBLE);
         aiButton.setOnClickListener(v -> {
             if (listView.isInSelectionMode()) {
                 onAiStyleSelection();
@@ -816,7 +817,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                 final int avail = MeasureSpec.getSize(widthMeasureSpec);
                 int reserved = getPaddingLeft() + getPaddingRight();
-                if (formattingLayout1 != null) {
+                if (formattingLayout1 != null && formattingLayout1.getVisibility() != View.GONE) {
                     formattingLayout1.measure(
                         MeasureSpec.makeMeasureSpec(avail, MeasureSpec.AT_MOST),
                         MeasureSpec.makeMeasureSpec(dp(44), MeasureSpec.EXACTLY));
@@ -979,6 +980,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         formattingLayout1.setPadding(dp(2), 0, dp(2), 0);
         formattingLayout1.setBackground(withShadow(Theme.createRoundRectDrawable(dp(22), getThemedColor(Theme.key_windowBackgroundWhite))));
         formattingPanel.addView(formattingLayout1, 0, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 44, Gravity.BOTTOM, 0, 0, 8, 0));
+        formattingLayout1.setVisibility(UserConfig.getInstance(currentAccount).isPremium() ? View.VISIBLE : View.GONE);
 
         aiStyleButton = new Button(context, 0, getResourceProvider());
         aiStyleButton.setImageDrawable(new AiButtonDrawable(context));

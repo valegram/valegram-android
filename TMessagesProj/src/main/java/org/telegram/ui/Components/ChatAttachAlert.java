@@ -8236,6 +8236,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
             MessagesController.getInstance(currentAccount).getTonesController().load();
         }
         shownAiButton = show;
+        if (!UserConfig.getInstance(currentAccount).isPremium() && aiButton.getVisibility() == View.GONE) return;
         aiButton.setVisibility(View.VISIBLE);
         topAiButton.setVisibility(View.VISIBLE);
         aiButton.animate()

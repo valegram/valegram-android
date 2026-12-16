@@ -187,6 +187,7 @@ public class RichEditorToolbar extends FrameLayout implements Theme.Colorable {
         bottomPanel.addView(aiButton, LayoutHelper.createLinear(44, 44, 0, Gravity.LEFT | Gravity.CENTER_VERTICAL, 0, 0, 8, 0));
         ScaleStateListAnimator.apply(aiButton);
         aiButton.setContentDescription("AI");
+        aiButton.setVisibility(UserConfig.getInstance(UserConfig.selectedAccount).isPremium() ? View.VISIBLE : View.INVISIBLE);
         aiButton.setOnClickListener(v -> delegate.onAi());
 
         final FrameLayout blocksContainer2 = new FrameLayout(context);
@@ -257,7 +258,7 @@ public class RichEditorToolbar extends FrameLayout implements Theme.Colorable {
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                 final int avail = MeasureSpec.getSize(widthMeasureSpec);
                 int reserved = getPaddingLeft() + getPaddingRight();
-                if (formattingLayout1 != null) {
+                if (formattingLayout1 != null && formattingLayout1.getVisibility() != View.GONE) {
                     formattingLayout1.measure(
                         MeasureSpec.makeMeasureSpec(avail, MeasureSpec.AT_MOST),
                         MeasureSpec.makeMeasureSpec(dp(44), MeasureSpec.EXACTLY));
@@ -400,6 +401,7 @@ public class RichEditorToolbar extends FrameLayout implements Theme.Colorable {
         formattingLayout1.setPadding(dp(2), 0, dp(2), 0);
         formattingLayout1.setBackground(RichEditor.withShadow(trackFill(formattingLayout1, Theme.key_glass_targetMainTabs, Theme.createRoundRectDrawable(dp(22), color(Theme.key_glass_targetMainTabs)))));
         formattingPanel.addView(formattingLayout1, 0, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 44, Gravity.BOTTOM, 0, 0, 8, 0));
+        formattingLayout1.setVisibility(UserConfig.getInstance(UserConfig.selectedAccount).isPremium() ? View.VISIBLE : View.GONE);
 
         aiStyleButton = new RichEditor.Button(context, R.drawable.input_ai, resourcesProvider);
         aiStyleButton.setImageDrawable(new AiButtonDrawable(context));

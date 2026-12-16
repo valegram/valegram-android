@@ -16175,9 +16175,12 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 dialogId = placeProvider.getDialogId();
             if (dialogId == 0 && currentMessageObject != null)
                 dialogId = currentMessageObject.getDialogId();
+            final boolean secretChat = DialogObject.isEncryptedDialog(dialogId) || parentChatActivity != null && parentChatActivity.isSecretChat();
             captionEdit.setDialogId(dialogId);
+            captionEdit.setSecretChat(secretChat);
             if (topCaptionEdit != null) {
                 topCaptionEdit.setDialogId(dialogId);
+                topCaptionEdit.setSecretChat(secretChat);
             }
         }
         if (pickerViewSendButton != null) {

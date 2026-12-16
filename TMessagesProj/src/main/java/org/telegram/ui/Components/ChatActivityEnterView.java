@@ -8702,7 +8702,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     // [AI-SEND-MENU] shared by the AI button (3+ lines) and the send long-press menu (any length)
     private boolean canOpenAiEditor() {
-        if (parentFragment == null || parentFragment.isSecretChat() || isStories) return false;
+        if (parentFragment == null || parentFragment.isSecretChat() || isStories || !UserConfig.getInstance(currentAccount).isPremium()) return false;
         if (dictation != null && dictation.isActive()) return false;
         if (richDraftActive) return richDraftMessage != null;
         if (audioToSend != null || messageEditText == null) return false;
@@ -8798,6 +8798,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             MessagesController.getInstance(currentAccount).getTonesController().load();
         }
         shownAiButton = show;
+        if (!UserConfig.getInstance(currentAccount).isPremium() && aiButton.getVisibility() == View.GONE) return;
         aiButton.setVisibility(View.VISIBLE);
         aiButton.animate()
             .alpha(show ? 1.0f : 0.0f)
@@ -10118,7 +10119,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     });
                 }
                 @Override public boolean enhanceAllowed() {
-                    return parentFragment == null || !parentFragment.isSecretChat();
+                    return (parentFragment == null || !parentFragment.isSecretChat()) && UserConfig.getInstance(currentAccount).isPremium();
                 }
                 @Override public Object enhanceStyle() {
                     final java.util.ArrayList<org.telegram.ui.Dictation.DictationAi.Style> l = ensureDictation().styleList();
