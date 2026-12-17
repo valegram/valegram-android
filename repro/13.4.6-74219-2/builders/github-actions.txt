@@ -13,3 +13,22 @@ strip tool: 2b520dbff2500257c0039f2ab2dd5e352ba067c3dd67ded330aebf41f8ca92a7  To
 
 Byte-identical to the vultr build of the same commit. The run ended on "Compare with the record",
 because no record listed the hash yet, so it made no attestation; the run on the release tag does.
+
+Second run, on the release tag:
+
+run: https://github.com/valegram/valegram-android/actions/runs/50172678347
+trigger: push of tag valegram-13.4.6-2
+commit: 040972c06dc4ccb043c7cf74a3c79bf3a0789210
+duration: 1h 40s for the Gradle build
+
+96b65a27630061e6f33bd2a2b1d6c0923c8962d9f47836c6290b2a61c264e951  afat-standalone-stripped.apk
+
+It matched this record. Its attestation (https://github.com/valegram/valegram-android/attestations/83168593)
+was verified on 2026-12-18 against the published release APK, downloaded from the release page and
+stripped with Tools/apk-strip-signature.py:
+
+    gh attestation verify afat-standalone-stripped.apk --repo valegram/valegram-android \
+        --source-ref refs/tags/valegram-13.4.6-2 \
+        --source-digest 040972c06dc4ccb043c7cf74a3c79bf3a0789210
+
+exit 0.
