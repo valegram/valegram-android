@@ -69,11 +69,6 @@ jobs:
           }
       - name: Build and strip
         run: cd "${BUILD_ROOT:?}" && sh ci/repro-build.sh "${OUT_ROOT:?}" "${{ inputs.max_workers }}"
-      - name: Compare with the record
-        run: |
-          cd "${BUILD_ROOT:?}"
-          digest=$(cut -d' ' -f1 "${OUT_ROOT:?}/afat-standalone-stripped.apk.sha256")
-          echo "$digest matches $(sh ci/match-record.sh "$digest")"
       - name: Upload
         if: always()
         uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
@@ -86,7 +81,7 @@ jobs:
     needs: build
     if: >-
       !cancelled() && needs.build.result == 'success'
-      && inputs.providers == 'hetzner+vultr'
+      && contains(inputs.providers, '+')
     runs-on: ["debian", "4c8g", "hetzner"]
     timeout-minutes: 45
     env:
@@ -111,11 +106,14 @@ jobs:
           path: dl
       - name: Compare the builders
         run: sh ci/verify-builds.sh dl verified
-      - name: Compare with the record
+      - name: Look up the record
         run: |
           digest=$(cut -d' ' -f1 verified/afat-standalone-stripped.apk.sha256)
-          record=$(sh ci/match-record.sh "$digest")
-          echo "$digest matches $record"
+          if record=$(sh ci/match-record.sh "$digest" 2>/dev/null); then
+            echo "$digest matches $record"
+          else
+            echo "$digest is on no record yet; commit it under repro/ before the GitHub check"
+          fi
       - name: Publish the agreed build
         uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
         with:

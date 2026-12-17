@@ -40,10 +40,12 @@ maintainer from a finished run, and may carry a detached `.asc` signature.
 | GitHub Actions | `.github/workflows/reproducible.yml` | a third operator, a different runner image, and a public log anyone can read |
 | maintainer | `ci/repro-build.sh` by hand | the machine the release is signed on |
 
-The Forgejo workflow runs the chosen providers as a matrix. Each builder checks its own hash against
-`repro/` before uploading, so even a single-provider run is a complete check. A separate `verify` job
-then downloads every copy and runs `ci/verify-builds.sh`, which fails unless there is exactly one
-copy per provider, every copy is byte-identical, and the agreed hash is on record. The GitHub workflow rebuilds alone and compares against the same committed hash,
+The Forgejo workflow runs the chosen providers as a matrix. With more than one provider, a separate
+`verify` job downloads every copy and runs `ci/verify-builds.sh`, which fails unless there is exactly
+one copy per provider, the stripped APKs and `mapping.txt.gz` are byte-identical, and every
+`native-debug-symbols.zip` holds the same files (the zip's entry order varies between builds). It then
+says whether a record under `repro/` already lists the agreed hash; a new version has none yet, and
+that is not a failure. The GitHub workflow rebuilds alone and fails unless its hash is on record,
 publishes what it measured in the job summary, and attests the artifact with
 `actions/attest-build-provenance`.
 
@@ -109,18 +111,18 @@ quietly injected anything. It does not prove the inputs are trustworthy:
 - The GitHub attestation binds the artifact to the mirror's commit, not to the Forgejo commit, and
   only the stripped APK is attested. Users installing the signed APK verify it with
   `apksigner verify --print-certs`, not against that digest.
-- The maintainer's build and the release signature happen on the same machine. The three providers
-  exist so that machine is not the only witness.
+- The release is signed on the maintainer's machine, over the stripped APK the builders agreed on.
+  Stripping the published APK gives back those bytes, so the signature is the only thing added there.
 
 ## Adding a release
 
-1. Run the Forgejo `repro` workflow with `providers: hetzner+vultr` on the release commit. The
-   `verify` job fails on the first run of a new version, because no record lists the hash yet.
-2. Commit `repro/<version>-<code>/stripped.sha256` with the agreed value, and a builder record per
-   provider taken from the run. For a second Valegram release of the same Telegram version, add the
-   release number (`repro/13.4.6-74219-2`) and keep the first directory.
-3. Push the tag. The GitHub workflow runs on tags matching `valegram-*` and confirms the same hash
-   from outside.
+1. Run the Forgejo `repro` workflow with `providers: hetzner+vultr` on the release commit. `verify`
+   passes when the builders agree and prints the agreed hash.
+2. Commit `repro/<version>-<code>/stripped.sha256` with that hash, and a builder record per provider
+   taken from the run. For a second Valegram release of the same Telegram version, add the release
+   number (`repro/13.4.6-74219-2`) and keep the first directory.
+3. Push the tag on that commit. The GitHub workflow runs on tags matching `valegram-*`, rebuilds from
+   outside and passes only if its hash matches the committed record.
 4. Sign the agreed stripped APK with build-tools 34.0.0, `--v1 true --v2 true
    --v3-signing-enabled false --min-sdk-version 23`, and publish it with `release.sha256`.
    `mapping.txt.gz` and `native-debug-symbols.zip` come from the same builder artifacts.
