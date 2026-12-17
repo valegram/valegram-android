@@ -44,3 +44,22 @@ the repository:
 
 Verified 2026-12-15 against the stripped copy of the published release APK: exit 0. The same command
 with a ref that never built these bytes exits 1.
+
+Third run, after the tag moved to the squashed history:
+
+run: https://github.com/valegram/valegram-android/actions/runs/50024200947
+trigger: force-push of tag valegram-13.4.6-1, 2026-12-17
+commit: 1512eea4fac102dd5bf8ce7500273f89d3f8bde8
+duration: 1h 15m 59s for the Gradle build
+
+922ea3ff88735ef0ea49b88a24b485441266d6368d14c768b403cc42e029f194  afat-standalone-stripped.apk
+
+Its attestation (https://github.com/valegram/valegram-android/attestations/82800020) names that
+commit. Verified 2026-12-17 against a fresh download of the published release APK, whose SHA-256
+matches SHA256SUMS.txt, stripped with Tools/apk-strip-signature.py:
+
+    gh attestation verify afat-standalone-stripped.apk --repo valegram/valegram-android \
+        --source-ref refs/tags/valegram-13.4.6-1 \
+        --source-digest 1512eea4fac102dd5bf8ce7500273f89d3f8bde8
+
+exit 0.
