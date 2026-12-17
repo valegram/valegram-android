@@ -76,6 +76,8 @@ grep -qF NO_VALID_GIT_FOUND "$out/version-control-info.textproto" || {
 	exit 1
 }
 
+gzip -9n < TMessagesProj_AppStandalone/build/outputs/mapping/afatStandalone/mapping.txt > "$out/mapping.txt.gz"
+cp TMessagesProj_AppStandalone/build/outputs/native-debug-symbols/afatStandalone/native-debug-symbols.zip "$out/"
 python3 Tools/apk-strip-signature.py "$apk" "$out/afat-standalone-stripped.apk"
 (cd "$out" && sha256sum afat-standalone-stripped.apk > afat-standalone-stripped.apk.sha256)
 cat "$out/afat-standalone-stripped.apk.sha256"

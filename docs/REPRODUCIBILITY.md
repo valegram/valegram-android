@@ -121,5 +121,6 @@ quietly injected anything. It does not prove the inputs are trustworthy:
    release number (`repro/13.4.6-74219-2`) and keep the first directory.
 3. Push the tag. The GitHub workflow runs on tags matching `valegram-*` and confirms the same hash
    from outside.
-4. Sign the APK with build-tools 34.0.0, `--v1 true --v2 true --v3-signing-enabled false
-   --min-sdk-version 23`, and publish it with `release.sha256`.
+4. Sign the agreed stripped APK with build-tools 34.0.0, `--v1 true --v2 true
+   --v3-signing-enabled false --min-sdk-version 23`, and publish it with `release.sha256`.
+   `mapping.txt.gz` and `native-debug-symbols.zip` come from the same builder artifacts.
