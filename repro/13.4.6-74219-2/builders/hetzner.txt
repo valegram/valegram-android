@@ -1,0 +1,18 @@
+builder: hetzner, Forgejo Actions on a rented ephemeral VM
+date: 2026-12-17
+commit: 4d815d9b80c8246c658af45c391b81856b9385dc
+run: https://git.hloth.dev/valegram/valegram-android/actions/runs/4 (attempt 2, task 427)
+host: debian-12 x86_64, label ["debian", "8c16g", "hetzner"]
+base image: docker.io/library/gradle:9.9.2-jdk17@sha256:d66c9f700fc22daad6c5f1f03e34c5e46e7ae95f575e8ae26e08a6939963ae04
+command: gradle --max-workers=4 :TMessagesProj_AppStandalone:assembleAfatStandalone --stacktrace
+strip tool: 2b520dbff2500257c0039f2ab2dd5e352ba067c3dd67ded330aebf41f8ca92a7  Tools/apk-strip-signature.py
+
+96b65a27630061e6f33bd2a2b1d6c0923c8962d9f47836c6290b2a61c264e951  afat-standalone-stripped.apk
+23b9b7b0aaf6d42e6d996701625de457c9d771a582f9378fd1cc286c5affe54f  mapping.txt.gz
+b8e9eae8944f90bd838da09f8c56a80e6e5d52cbfcfe9784437179f968ab1d66  native-debug-symbols.zip
+
+Same stripped APK and mapping as vultr and github-actions. The artifact's embedded
+META-INF/version-control-info.textproto reads NO_VALID_GIT_FOUND.
+
+native-debug-symbols.zip holds the same 12 files as vultr's copy, with the same sizes and CRC-32s,
+but in a different entry order, so the two zips differ. The release publishes vultr's copy.
