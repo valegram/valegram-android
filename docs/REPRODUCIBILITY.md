@@ -24,7 +24,7 @@ The agreed value for each release is committed:
 
 ```
 repro/13.4.6-74219/stripped.sha256      the agreed hash, what CI compares against
-repro/13.4.6-74219/release.sha256       the published APK, mapping and symbols
+repro/13.4.6-74219/release.sha256       the release APK, and the mapping and symbols of its build
 repro/13.4.6-74219/builders/*.txt       one record per builder
 ```
 
@@ -124,5 +124,6 @@ quietly injected anything. It does not prove the inputs are trustworthy:
 3. Push the tag on that commit. The GitHub workflow runs on tags matching `valegram-*`, rebuilds from
    outside and passes only if its hash matches the committed record.
 4. Sign the agreed stripped APK with build-tools 34.0.0, `--v1 true --v2 true
-   --v3-signing-enabled false --min-sdk-version 23`, and publish it with `release.sha256`.
-   `mapping.txt.gz` and `native-debug-symbols.zip` come from the same builder artifacts.
+   --v3-signing-enabled false --min-sdk-version 23`, and publish only the APK, with its SHA-256 in
+   the release notes. `release.sha256` also lists `mapping.txt.gz` and `native-debug-symbols.zip`
+   from the same builder artifacts, which the maintainer keeps for reading crash reports.
