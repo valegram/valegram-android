@@ -185,6 +185,7 @@ import org.telegram.ui.Components.LinkSpanDrawable;
 import org.telegram.ui.Components.LoadingDrawable;
 import org.telegram.ui.Components.LoginOrView;
 import org.telegram.ui.Components.OutlineTextContainerView;
+import org.telegram.ui.Components.PermissionRequest;
 import org.telegram.ui.Components.Premium.GLIcon.GLIconRenderer;
 import org.telegram.ui.Components.Premium.GLIcon.GLIconTextureView;
 import org.telegram.ui.Components.Premium.GLIcon.Icon3D;
@@ -495,6 +496,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         super();
         currentAccount = account;
         newAccount = true;
+        syncContacts = false;
     }
 
     public LoginActivity changeEmail(Runnable onFinishCallback) {
@@ -729,7 +731,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         }
         if (savedInstanceState != null) {
             currentViewNum = savedInstanceState.getInt("currentViewNum", 0);
-            syncContacts = savedInstanceState.getInt("syncContacts", 1) == 1;
+            syncContacts = savedInstanceState.getInt("syncContacts", newAccount ? 0 : 1) == 1;
             if (currentViewNum >= VIEW_CODE_MESSAGE && currentViewNum <= VIEW_CODE_CALL) {
                 int time = savedInstanceState.getInt("open");
                 if (time != 0 && Math.abs(System.currentTimeMillis() / 1000 - time) >= 24 * 60 * 60) {
@@ -2511,7 +2513,20 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     CheckBoxCell cell = (CheckBoxCell) v;
                     syncContacts = !syncContacts;
                     cell.setChecked(syncContacts, true);
-                    if (syncContacts) {
+                    if (syncContacts && !ContactsController.hasContactsPermission()) {
+                        final long requestTime = System.currentTimeMillis();
+                        PermissionRequest.requestPermission(Manifest.permission.READ_CONTACTS, granted -> {
+                            if (granted) {
+                                BulletinFactory.of(slideViewsContainer, null).createSimpleBulletin(R.raw.contacts_sync_on, getString("SyncContactsOn", R.string.SyncContactsOn)).show();
+                                return;
+                            }
+                            syncContacts = false;
+                            cell.setChecked(false, true);
+                            if (System.currentTimeMillis() - requestTime < 1000 && !PermissionRequest.canAskPermission(Manifest.permission.READ_CONTACTS)) {
+                                PermissionRequest.showPermissionSettings(Manifest.permission.READ_CONTACTS);
+                            }
+                        });
+                    } else if (syncContacts) {
                         BulletinFactory.of(slideViewsContainer, null).createSimpleBulletin(R.raw.contacts_sync_on, getString("SyncContactsOn", R.string.SyncContactsOn)).show();
                     } else {
                         BulletinFactory.of(slideViewsContainer, null).createSimpleBulletin(R.raw.contacts_sync_off, getString("SyncContactsOff", R.string.SyncContactsOff)).show();
