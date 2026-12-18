@@ -62,7 +62,7 @@ You need an x86_64 Linux machine with podman or docker, 40 GB of free disk and a
 
 ```
 git init valegram && cd valegram
-git remote add origin https://git.hloth.dev/valegram/valegram-android.git
+git remote add origin https://git.valegram.org/valegram/valegram-android.git
 git fetch --depth 1 origin refs/tags/valegram-13.4.6-1
 git checkout FETCH_HEAD
 git submodule update --init --recursive --depth 1
