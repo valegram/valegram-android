@@ -1271,6 +1271,14 @@ public class SharedConfig {
         editor.apply();
     }
 
+    public static void toggleKeepDeletedMessages() {
+        keepDeletedMessages = !keepDeletedMessages;
+        SharedPreferences preferences = MessagesController.getGlobalMainSettings();
+        SharedPreferences.Editor editor = preferences.edit();
+        editor.putBoolean("keep_deleted_messages", keepDeletedMessages);
+        editor.apply();
+    }
+
     public static void toggleNextMediaTap() {
         nextMediaTap = !nextMediaTap;
         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
