@@ -16,6 +16,7 @@ import android.util.SparseArray;
 import android.util.SparseIntArray;
 
 import org.telegram.SQLite.SQLiteCursor;
+import org.telegram.messenger.fork.DeletedArchive;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.InputSerializedData;
@@ -114,14 +115,16 @@ public class SecretChatHelper extends BaseController {
     protected void processPendingEncMessages() {
         if (!pendingEncMessagesToDelete.isEmpty()) {
             ArrayList<Long> pendingEncMessagesToDeleteCopy = new ArrayList<>(pendingEncMessagesToDelete);
-            AndroidUtilities.runOnUIThread(() -> {
-                for (int a = 0; a < pendingEncMessagesToDeleteCopy.size(); a++) {
-                    MessageObject messageObject = getMessagesController().dialogMessagesByRandomIds.get(pendingEncMessagesToDeleteCopy.get(a));
-                    if (messageObject != null) {
-                        messageObject.deleted = true;
+            if (!DeletedArchive.enabled()) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    for (int a = 0; a < pendingEncMessagesToDeleteCopy.size(); a++) {
+                        MessageObject messageObject = getMessagesController().dialogMessagesByRandomIds.get(pendingEncMessagesToDeleteCopy.get(a));
+                        if (messageObject != null) {
+                            messageObject.deleted = true;
+                        }
                     }
-                }
-            });
+                });
+            }
             ArrayList<Long> arr = new ArrayList<>(pendingEncMessagesToDelete);
             getMessagesStorage().markMessagesAsDeletedByRandoms(arr);
             pendingEncMessagesToDelete.clear();
@@ -248,7 +251,31 @@ public class SecretChatHelper extends BaseController {
             });
         }
         if (newChat instanceof TLRPC.TL_encryptedChatDiscarded && newChat.history_deleted) {
-            AndroidUtilities.runOnUIThread(() -> getMessagesController().deleteDialog(dialog_id, 0));
+            if (DeletedArchive.enabled()) {
+                getMessagesStorage().keepFlushedHistory(dialog_id, kept -> {
+                    if (kept) {
+                        declineSecretChat(newChat.id, false);
+                    } else {
+                        deleteDeclined(newChat, dialog_id);
+                    }
+                });
+            } else {
+                AndroidUtilities.runOnUIThread(() -> deleteDeclined(newChat, dialog_id));
+            }
+        }
+    }
+
+    /** {@code history_deleted} on a stored chat means it was kept and declined already; this one still has to be. */
+    private void deleteDeclined(TLRPC.EncryptedChat chat, long dialogId) {
+        chat.history_deleted = false;
+        getMessagesController().deleteDialog(dialogId, 0);
+    }
+
+    private void reopenIfCleared(TLRPC.EncryptedChat chat) {
+        long dialogId = DialogObject.makeEncryptedDialogId(chat.id);
+        if (DeletedArchive.of(currentAccount).isChatGone(dialogId)) {
+            getMessagesStorage().keepRestoredChat(dialogId, false);
+            AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.encryptedChatUpdated, chat));
         }
     }
 
@@ -838,6 +865,7 @@ public class SecretChatHelper extends BaseController {
             }
 
             if (object instanceof TLRPC.TL_decryptedMessage) {
+                reopenIfCleared(chat);
                 TLRPC.TL_decryptedMessage decryptedMessage = (TLRPC.TL_decryptedMessage) object;
                 TLRPC.TL_message newMessage;
                 newMessage = new TLRPC.TL_message_secret();
@@ -1139,6 +1167,10 @@ public class SecretChatHelper extends BaseController {
                     return newMessage;
                 } else if (serviceMessage.action instanceof TLRPC.TL_decryptedMessageActionFlushHistory) {
                     long did = DialogObject.makeEncryptedDialogId(chat.id);
+                    if (DeletedArchive.enabled()) {
+                        getMessagesStorage().keepFlushedHistory(did, kept -> getNotificationCenter().postNotificationName(NotificationCenter.encryptedChatUpdated, chat));
+                        return null;
+                    }
                     AndroidUtilities.runOnUIThread(() -> {
                         TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(did);
                         if (dialog != null) {
@@ -1405,6 +1437,9 @@ public class SecretChatHelper extends BaseController {
 
                 while (cursor.next()) {
                     TLRPC.Message message;
+                    if (DeletedArchive.of(currentAccount).isKept(dialogId, cursor.intValue(5))) {
+                        continue;
+                    }
                     long randomId = cursor.longValue(1);
                     if (randomId == 0) {
                         randomId = Utilities.random.nextLong();

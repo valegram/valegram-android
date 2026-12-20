@@ -2618,18 +2618,22 @@ public class AlertsCreator {
     }
 
     public static void createClearOrDeleteDialogAlert(BaseFragment fragment, boolean clear, TLRPC.Chat chat, TLRPC.User user, boolean secret, boolean canDeleteHistory, MessagesStorage.BooleanCallback onProcessRunnable) {
-        createClearOrDeleteDialogAlert(fragment, clear, false, chat, user, secret, false, false, canDeleteHistory, onProcessRunnable, fragment != null ? fragment.getResourceProvider() : null);
+        createClearOrDeleteDialogAlert(fragment, clear, false, chat, user, secret, false, false, false, canDeleteHistory, onProcessRunnable, fragment != null ? fragment.getResourceProvider() : null);
     }
 
     public static void createClearOrDeleteDialogAlert(BaseFragment fragment, boolean clear, TLRPC.Chat chat, TLRPC.User user, boolean secret, boolean checkDeleteForAll, boolean forceDeleteForAll, boolean canDeleteHistory, MessagesStorage.BooleanCallback onProcessRunnable) {
-        createClearOrDeleteDialogAlert(fragment, clear, false, chat, user, secret, checkDeleteForAll, forceDeleteForAll, canDeleteHistory, onProcessRunnable, fragment != null ? fragment.getResourceProvider() : null);
+        createClearOrDeleteDialogAlert(fragment, clear, chat, user, secret, false, checkDeleteForAll, forceDeleteForAll, canDeleteHistory, onProcessRunnable);
+    }
+
+    public static void createClearOrDeleteDialogAlert(BaseFragment fragment, boolean clear, TLRPC.Chat chat, TLRPC.User user, boolean secret, boolean clearedByPeer, boolean checkDeleteForAll, boolean forceDeleteForAll, boolean canDeleteHistory, MessagesStorage.BooleanCallback onProcessRunnable) {
+        createClearOrDeleteDialogAlert(fragment, clear, false, chat, user, secret, clearedByPeer, checkDeleteForAll, forceDeleteForAll, canDeleteHistory, onProcessRunnable, fragment != null ? fragment.getResourceProvider() : null);
     }
 
     public static void createClearOrDeleteDialogAlert(
         BaseFragment fragment,
         boolean clear, boolean second,
         TLRPC.Chat chat, TLRPC.User user,
-        boolean secret, boolean checkDeleteForAll, boolean forceDeleteForAll, boolean canDeleteHistory,
+        boolean secret, boolean clearedByPeer, boolean checkDeleteForAll, boolean forceDeleteForAll, boolean canDeleteHistory,
         MessagesStorage.BooleanCallback onProcessRunnable,
         Theme.ResourcesProvider resourcesProvider
     ) {
@@ -2742,7 +2746,7 @@ public class AlertsCreator {
                 deleteForAll[0] = !deleteForAll[0];
                 cell1.setChecked(deleteForAll[0], true);
             });
-        } else if (!second && (secret && !clear || canDeleteInbox) && !UserObject.isDeleted(user) && !lastMessageIsJoined || (deleteChatForAll = checkDeleteForAll && !clear && chat != null && chat.creator)) {
+        } else if (!second && (secret && !clear && !clearedByPeer || canDeleteInbox) && !UserObject.isDeleted(user) && !lastMessageIsJoined || (deleteChatForAll = checkDeleteForAll && !clear && chat != null && chat.creator)) {
             cell[0] = new CheckBoxCell(context, 1, resourcesProvider);
             cell[0].setBackground(Theme.getSelectorDrawable(false));
             final boolean deleteChatForAllFinal = deleteChatForAll;
@@ -2901,12 +2905,12 @@ public class AlertsCreator {
         builder.setPositiveButton(actionText, (dialogInterface, i) -> {
             if (!clearingCache && !second && !secret) {
                 if (UserObject.isUserSelf(user)) {
-                    createClearOrDeleteDialogAlert(fragment, clear, true, chat, user, false, checkDeleteForAll, deleteForAll[0], canDeleteHistory, onProcessRunnable, resourcesProvider);
+                    createClearOrDeleteDialogAlert(fragment, clear, true, chat, user, false, false, checkDeleteForAll, deleteForAll[0], canDeleteHistory, onProcessRunnable, resourcesProvider);
                     return;
                 } else if (user != null && deleteForAll[0]) {
                     MessagesStorage.getInstance(fragment.getCurrentAccount()).getMessagesCount(user.id, (count) -> {
                         if (count >= 50) {
-                            createClearOrDeleteDialogAlert(fragment, clear, true, chat, user, false, checkDeleteForAll, deleteForAll[0], canDeleteHistory, onProcessRunnable, resourcesProvider);
+                            createClearOrDeleteDialogAlert(fragment, clear, true, chat, user, false, false, checkDeleteForAll, deleteForAll[0], canDeleteHistory, onProcessRunnable, resourcesProvider);
                         } else {
                             if (onProcessRunnable != null) {
                                 onProcessRunnable.run(deleteForAll[0]);

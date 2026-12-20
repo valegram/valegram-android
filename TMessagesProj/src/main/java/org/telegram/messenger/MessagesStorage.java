@@ -15450,12 +15450,7 @@ public class MessagesStorage extends BaseController {
                 cursor = null;
                 if (!dialogs.isEmpty()) {
                     for (int a = 0, N = dialogs.size(); a < N; a++) {
-                        long dialogId = dialogs.keyAt(a);
-                        ArrayList<Integer> mids = dialogs.valueAt(a);
-                        AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.messagesDeleted, mids, 0L, false));
-                        updateDialogsWithReadMessagesInternal(mids, null, null, null, null);
-                        markMessagesAsDeletedInternal(dialogId, mids, true, 0, 0);
-                        updateDialogsWithDeletedMessagesInternal(dialogId, 0, mids, null);
+                        removeExceptKept(dialogs.keyAt(a), dialogs.valueAt(a));
                     }
                 }
             } catch (Exception e) {
@@ -16412,6 +16407,69 @@ public class MessagesStorage extends BaseController {
             }
         }
         return keptByDialog;
+    }
+
+    private ArrayList<Integer> removeExceptKept(long dialogId, ArrayList<Integer> messages) {
+        final ArrayList<Integer> kept = keepDeletedMessages(dialogId, messages, 0, true).get(dialogId);
+        final ArrayList<Integer> removed = DeletedArchive.remaining(messages, kept);
+        AndroidUtilities.runOnUIThread(() -> {
+            if (kept != null) {
+                getNotificationCenter().postNotificationName(NotificationCenter.messagesKeptDeleted, dialogId, kept);
+            }
+            if (!removed.isEmpty()) {
+                getNotificationCenter().postNotificationName(NotificationCenter.messagesDeleted, removed, 0L, false);
+            }
+        });
+        if (!removed.isEmpty()) {
+            updateDialogsWithReadMessagesInternal(removed, null, null, null, null);
+            markMessagesAsDeletedInternal(dialogId, removed, true, 0, 0);
+            updateDialogsWithDeletedMessagesInternal(dialogId, 0, removed, null);
+        }
+        return kept;
+    }
+
+    public void keepFlushedHistory(long dialogId, Utilities.Callback<Boolean> done) {
+        final DeletedArchive archive = DeletedArchive.of(currentAccount);
+        final int newestId = getUserConfig().lastSendMessageId;
+        archive.markFlushed(dialogId, newestId);
+        storageQueue.postRunnable(() -> {
+            final boolean kept = keepFlushedMessages(dialogId, newestId);
+            try {
+                if (!kept) {
+                    archive.markChatBack(dialogId);
+                    archive.persistChatBack(database, dialogId);
+                } else if (archive.isChatGone(dialogId)) {
+                    archive.persistChatGone(database, dialogId);
+                }
+            } catch (Exception e) {
+                checkSQLException(e);
+            }
+            AndroidUtilities.runOnUIThread(() -> done.run(kept));
+        });
+        // messages that arrived in the same update as the flush are stored after it
+        storageQueue.postRunnable(() -> keepFlushedMessages(dialogId, newestId), 10_000);
+    }
+
+    /** Local ids of secret chat messages count down, so the flushed ones are above the newest id. */
+    private boolean keepFlushedMessages(long dialogId, int newestId) {
+        if (!DeletedArchive.enabled()) {
+            return false;
+        }
+        ArrayList<Integer> messages = new ArrayList<>();
+        SQLiteCursor cursor = null;
+        try {
+            cursor = database.queryFinalized("SELECT mid FROM messages_v2 WHERE uid = " + dialogId + " AND mid > " + newestId);
+            while (cursor.next()) {
+                messages.add(cursor.intValue(0));
+            }
+        } catch (Exception e) {
+            checkSQLException(e);
+        } finally {
+            if (cursor != null) {
+                cursor.dispose();
+            }
+        }
+        return !messages.isEmpty() && removeExceptKept(dialogId, messages) != null;
     }
 
     /**

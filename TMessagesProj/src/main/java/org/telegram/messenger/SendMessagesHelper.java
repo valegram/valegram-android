@@ -5083,7 +5083,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 newMsg.flags |= TLRPC.MESSAGE_FLAG_REPLY;
             } else if (replyToMsg != null && (replyToTopMsg == null || replyToMsg != replyToTopMsg || replyToTopMsg.getId() != 1)) {
                 newMsg.reply_to = new TLRPC.TL_messageReplyHeader();
-                if (encryptedChat != null && replyToMsg.messageOwner.random_id != 0) {
+                if (encryptedChat != null && !replyToMsg.isKeptDeleted() && replyToMsg.messageOwner.random_id != 0) {
                     newMsg.reply_to.reply_to_random_id = replyToMsg.messageOwner.random_id;
                     newMsg.flags |= TLRPC.MESSAGE_FLAG_REPLY;
                 } else {

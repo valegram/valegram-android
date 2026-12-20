@@ -3986,7 +3986,7 @@ public class ChatActivity extends BaseFragment implements
                         }, getResourceProvider());
                         return;
                     }
-                    AlertsCreator.createClearOrDeleteDialogAlert(ChatActivity.this, id == clear_history, currentChat, currentUser, currentEncryptedChat != null, true, false, canDeleteHistory, (param) -> {
+                    AlertsCreator.createClearOrDeleteDialogAlert(ChatActivity.this, id == clear_history, currentChat, currentUser, currentEncryptedChat != null, getMessagesController().isSecretChatClearedByPeer(dialog_id), true, false, canDeleteHistory, (param) -> {
                         if (id == clear_history && ChatObject.isChannel(currentChat) && (!currentChat.megagroup || ChatObject.isPublic(currentChat))) {
                             getMessagesController().deleteDialog(dialog_id, 2, param);
                         } else {
@@ -8823,7 +8823,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                 } else {
                     boolean canDeleteHistory = chatInfo != null && chatInfo.can_delete_channel;
-                    AlertsCreator.createClearOrDeleteDialogAlert(ChatActivity.this, false, currentChat, currentUser, currentEncryptedChat != null, true, false, canDeleteHistory, (param) -> {
+                    AlertsCreator.createClearOrDeleteDialogAlert(ChatActivity.this, false, currentChat, currentUser, currentEncryptedChat != null, getMessagesController().isSecretChatClearedByPeer(dialog_id), true, false, canDeleteHistory, (param) -> {
                         getNotificationCenter().removeObserver(ChatActivity.this, NotificationCenter.closeChats);
                         getNotificationCenter().postNotificationName(NotificationCenter.closeChats);
                         finishFragment();
@@ -13506,6 +13506,7 @@ public class ChatActivity extends BaseFragment implements
             if (threadId == getThreadId()) {
                 clearHistory(false, null);
                 chatAdapter.notifyDataSetChanged();
+                updateSecretStatus();
             }
         }, () -> {
             setClearingHistory(threadId, false);
@@ -20049,6 +20050,11 @@ public class ChatActivity extends BaseFragment implements
                 chatActivityEnterView.setFieldText("");
                 getMediaDataController().cleanDraft(dialog_id, threadMessageId, false);
                 hideKeyboard = true;
+            } else if (DeletedArchive.of(currentAccount).isChatGone(dialog_id)) {
+                bottomOverlayText.setText(LocaleController.formatString(R.string.SecretChatClearedByPeer, UserObject.getFirstName(currentUser)));
+                bottomOverlay.setVisibility(View.VISIBLE);
+                chatActivityEnterView.setVisibility(View.INVISIBLE);
+                hideKeyboard = true;
             } else if (currentEncryptedChat instanceof TLRPC.TL_encryptedChat) {
                 bottomOverlay.setVisibility(View.INVISIBLE);
                 if (!inPreviewMode && !isInsideContainer && chatMode != MODE_SAVED) {
@@ -20135,6 +20141,7 @@ public class ChatActivity extends BaseFragment implements
 
     private void checkActionBarMenu(boolean animated) {
         if (currentEncryptedChat != null && !(currentEncryptedChat instanceof TLRPC.TL_encryptedChat) ||
+                DeletedArchive.of(currentAccount).isChatGone(dialog_id) ||
                 currentChat != null && (chatMode != 0 || threadMessageId != 0 || chatInfo == null || chatInfo.ttl_period == 0) ||
                 currentUser != null && (UserObject.isDeleted(currentUser) || currentEncryptedChat == null && (userInfo == null || userInfo.ttl_period == 0))) {
             if (timeItem2 != null) {

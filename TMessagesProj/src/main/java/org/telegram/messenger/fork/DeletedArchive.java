@@ -82,6 +82,7 @@ public final class DeletedArchive {
     private final ConcurrentHashMap<Long, ConcurrentHashMap<Integer, Integer>> chats = new ConcurrentHashMap<>();
     private final Set<Integer> boxIds = ConcurrentHashMap.newKeySet();
     private final Set<Long> goneChats = ConcurrentHashMap.newKeySet();
+    private final ConcurrentHashMap<Long, Integer> flushedChats = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Long> upgradedChats = new ConcurrentHashMap<>();
 
     public boolean hasKeptMessages() {
@@ -103,6 +104,10 @@ public final class DeletedArchive {
     /** A kept message the server no longer has, so no request may name it. */
     public boolean isDeleted(long dialogId, int messageId) {
         if (messageId != 0 && !DialogObject.isEncryptedDialog(dialogId) && isChatGone(dialogId)) {
+            return true;
+        }
+        Integer newestFlushed = flushedChats.get(dialogId);
+        if (newestFlushed != null && messageId < 0 && messageId > newestFlushed) {
             return true;
         }
         Integer kind = kindOf(dialogId, messageId);
@@ -224,6 +229,7 @@ public final class DeletedArchive {
         chats.clear();
         boxIds.clear();
         goneChats.clear();
+        flushedChats.clear();
         upgradedChats.clear();
     }
 
@@ -310,12 +316,19 @@ public final class DeletedArchive {
             }
         }
         database.executeFast("DELETE FROM deleted_messages WHERE uid = " + dialogId).stepThis().dispose();
+        flushedChats.remove(dialogId);
         markChatBack(dialogId);
         persistChatBack(database, dialogId);
     }
 
     public void markChatGone(long dialogId) {
         goneChats.add(dialogId);
+    }
+
+    /** Locks a secret chat the peer emptied; its messages have local ids above {@code newestId}. */
+    public void markFlushed(long dialogId, int newestId) {
+        flushedChats.put(dialogId, newestId);
+        markChatGone(dialogId);
     }
 
     public void persistChatGone(SQLiteDatabase database, long dialogId) throws SQLiteException {

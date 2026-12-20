@@ -8200,6 +8200,9 @@ public class MessagesController extends BaseController implements NotificationCe
             getMessagesStorage().deleteDialog(did, onlyHistory);
             return;
         }
+        if (onlyHistory == 1 && DialogObject.isEncryptedDialog(did) && DeletedArchive.of(currentAccount).isChatGone(did)) {
+            getMessagesStorage().keepRestoredChat(did, false);
+        }
         for (int i = 0; i < sendAsPeers.size(); i++) {
             SendAsPeersInfo sendAsInfo = sendAsPeers.valueAt(i);
             if (sendAsInfo.sendAsPeers != null) {
@@ -8234,6 +8237,7 @@ public class MessagesController extends BaseController implements NotificationCe
             getMediaDataController().uninstallShortcut(did, MediaDataController.SHORTCUT_TYPE_USER_OR_CHAT);
         }
         int max_id_delete = max_id;
+        final boolean declinedKeptChat = isDeclinedKeptChat(did);
 
         if (first != 0) {
             if (BuildVars.LOGS_ENABLED) {
@@ -8449,12 +8453,27 @@ public class MessagesController extends BaseController implements NotificationCe
             }
         } else {
             int encryptedId = DialogObject.getEncryptedChatId(did);
+            if (declinedKeptChat) {
+                return;
+            }
             if (onlyHistory == 1) {
                 getSecretChatHelper().sendClearHistoryMessage(getEncryptedChat(encryptedId), null);
             } else {
                 getSecretChatHelper().declineSecretChat(encryptedId, revoke);
             }
         }
+    }
+
+    public boolean isSecretChatClearedByPeer(long did) {
+        return DialogObject.isEncryptedDialog(did) && (DeletedArchive.of(currentAccount).isChatGone(did) || isDeclinedKeptChat(did));
+    }
+
+    private boolean isDeclinedKeptChat(long did) {
+        if (!DialogObject.isEncryptedDialog(did)) {
+            return false;
+        }
+        TLRPC.EncryptedChat chat = getEncryptedChat(DialogObject.getEncryptedChatId(did));
+        return chat instanceof TLRPC.TL_encryptedChatDiscarded && chat.history_deleted;
     }
 
     public void deleteSavedDialog(long did) {
