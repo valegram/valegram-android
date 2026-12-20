@@ -16428,6 +16428,30 @@ public class MessagesStorage extends BaseController {
         return kept;
     }
 
+    public void markKeptMessagesRead(long dialogId, ArrayList<Integer> messages) {
+        storageQueue.postRunnable(() -> {
+            SQLiteCursor cursor = null;
+            try {
+                final String ids = TextUtils.join(",", messages);
+                database.executeFast(String.format(Locale.US, "UPDATE messages_v2 SET read_state = read_state | 1 WHERE uid = %d AND mid IN(%s) AND read_state IN(0,2)", dialogId, ids)).stepThis().dispose();
+                cursor = database.queryFinalized("SELECT changes()");
+                final int changed = cursor.next() ? cursor.intValue(0) : 0;
+                cursor.dispose();
+                cursor = null;
+                database.executeFast(String.format(Locale.US, "UPDATE messages_topics SET read_state = read_state | 1 WHERE uid = %d AND mid IN(%s) AND read_state IN(0,2)", dialogId, ids)).stepThis().dispose();
+                if (changed > 0) {
+                    database.executeFast(String.format(Locale.US, "UPDATE dialogs SET unread_count = MAX(0, unread_count - %d) WHERE did = %d", changed, dialogId)).stepThis().dispose();
+                }
+            } catch (Exception e) {
+                checkSQLException(e);
+            } finally {
+                if (cursor != null) {
+                    cursor.dispose();
+                }
+            }
+        });
+    }
+
     public void keepFlushedHistory(long dialogId, Utilities.Callback<Boolean> done) {
         final DeletedArchive archive = DeletedArchive.of(currentAccount);
         final int newestId = getUserConfig().lastSendMessageId;

@@ -12903,6 +12903,31 @@ public class MessagesController extends BaseController implements NotificationCe
         getConnectionsManager().sendRequest(req, null);
     }
 
+    public void markKeptMessagesAsRead(long dialogId, ArrayList<Integer> messageIds) {
+        getMessagesStorage().markKeptMessagesRead(dialogId, messageIds);
+        getMessagesStorage().getStorageQueue().postRunnable(() -> AndroidUtilities.runOnUIThread(() -> {
+            TLRPC.Dialog dialog = dialogs_dict.get(dialogId);
+            if (dialog == null) {
+                return;
+            }
+            int prevCount = dialog.unread_count;
+            dialog.unread_count = Math.max(0, prevCount - messageIds.size());
+            if (prevCount != 0 && dialog.unread_count == 0) {
+                if (!isDialogMuted(dialogId, 0)) {
+                    unreadUnmutedDialogs--;
+                }
+                if (dialogsListsHideRead()) {
+                    sortDialogs(null);
+                    getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+                }
+            }
+            getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_READ_DIALOG_MESSAGE);
+            LongSparseIntArray dialogsToUpdate = new LongSparseIntArray(1);
+            dialogsToUpdate.put(dialogId, 0);
+            getNotificationsController().processDialogsUpdateRead(dialogsToUpdate);
+        }));
+    }
+
     public void markDialogAsRead(long dialogId, int maxPositiveId, int maxNegativeId, int maxDate, boolean popup, long threadId, int countDiff, boolean readNow, int scheduledCount) {
         boolean createReadTask;
 

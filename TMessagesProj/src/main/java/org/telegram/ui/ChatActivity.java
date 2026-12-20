@@ -16833,6 +16833,7 @@ public class ChatActivity extends BaseFragment implements
         int maxPositiveUnreadId = Integer.MIN_VALUE;
         int maxNegativeUnreadId = Integer.MAX_VALUE;
         int maxUnreadDate = Integer.MIN_VALUE;
+        ArrayList<MessageObject> keptUnread = null;
         int recyclerChatViewHeight = (contentView.getMeasuredHeight() - (inPreviewMode || isInsideContainer ? 0 : AndroidUtilities.dp(48)) - chatListView.getTop());
         pollsToCheck.clear();
         float clipTop = chatListViewPaddingTop;
@@ -17106,13 +17107,23 @@ public class ChatActivity extends BaseFragment implements
             }
             if (chatMode != MODE_SCHEDULED && messageObject != null) {
                 int id = messageObject.getId();
-                if (
+                if (messageObject.isKeptDeleted()) {
+                    if (!isThreadChat() && visibleToBeRead && !messageObject.isOut() && messageObject.isUnread()) {
+                        if (keptUnread == null) {
+                            keptUnread = new ArrayList<>();
+                        }
+                        keptUnread.add(messageObject);
+                    }
+                } else if (
                     !isThreadChat() && visibleToBeRead && (!messageObject.isOut() && messageObject.isUnread() || messageObject.messageOwner.from_scheduled && id > currentReadMaxId) ||
                      (isThreadChat() || ChatObject.isMonoForum(currentChat)) && id > 0 && id > currentReadMaxId && id > replyMaxReadId
                 ) {
                     MessageObject.GroupedMessages group = getValidGroupedMessage(messageObject);
                     if (group != null) {
                         for (MessageObject msg : group.messages) {
+                            if (msg.isKeptDeleted()) {
+                                continue;
+                            }
                             final int msg_id = msg.getId();
                             if (msg_id > 0) {
                                 maxPositiveUnreadId = Math.max(maxPositiveUnreadId, msg_id);
@@ -17506,6 +17517,9 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
 
+            if (keptUnread != null) {
+                readKeptMessages(keptUnread);
+            }
             if (threadId != 0 && maxPositiveUnreadId > 0 && replyMaxReadId != maxPositiveUnreadId && (replyOriginalChat != null || UserObject.isBotForum(currentUser) || ChatObject.isMonoForum(currentChat) && ChatObject.canManageMonoForum(currentAccount, currentChat))) {
                 replyMaxReadId = maxPositiveUnreadId;
                 long chatId = currentChat != null ? currentChat.id : -currentUser.id;
@@ -17533,6 +17547,22 @@ public class ChatActivity extends BaseFragment implements
 
     private boolean pinnedOnlyStarterMessage() {
         return pinnedMessageIds.size() == 1 && topicStarterMessageObject != null && pinnedMessageIds.get(0) == topicStarterMessageObject.getId();
+    }
+
+    private void readKeptMessages(ArrayList<MessageObject> kept) {
+        ArrayList<Integer> ids = new ArrayList<>();
+        for (MessageObject messageObject : kept) {
+            if (messageObject.isUnread()) {
+                messageObject.setIsRead();
+                ids.add(messageObject.getId());
+            }
+        }
+        if (ids.isEmpty()) {
+            return;
+        }
+        newUnreadMessageCount = Math.max(0, newUnreadMessageCount - ids.size());
+        inlineUpdate1();
+        getMessagesController().markKeptMessagesAsRead(dialog_id, ids);
     }
 
     private void inlineUpdate1() {
