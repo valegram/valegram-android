@@ -22,7 +22,6 @@ import android.graphics.RectF;
 import android.graphics.SurfaceTexture;
 import android.graphics.drawable.BitmapDrawable;
 import android.os.Build;
-import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
@@ -96,7 +95,6 @@ final class FloatingHost {
     private final WindowManager.LayoutParams windowLayoutParams = new WindowManager.LayoutParams();
     private boolean isOverlay;
     private boolean isWindowAdded;
-    private boolean isSecure;
 
     private ViewGroup contentView;
     private FrameLayout contentFrameLayout;
@@ -522,11 +520,7 @@ final class FloatingHost {
         } else {
             windowLayoutParams.type = WindowManager.LayoutParams.TYPE_APPLICATION;
         }
-        isSecure = content.isSecure();
         windowLayoutParams.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
-        if (isSecure) {
-            windowLayoutParams.flags |= WindowManager.LayoutParams.FLAG_SECURE;
-        }
         windowLayoutParams.dimAmount = 0f;
         windowLayoutParams.width = pipWidth;
         windowLayoutParams.height = pipHeight;
@@ -567,19 +561,6 @@ final class FloatingHost {
                 pipYSpring.cancel();
             }
         }
-    }
-
-    private void updateSecureFlag() {
-        if (!isWindowAdded || content.isSecure() == isSecure) {
-            return;
-        }
-        isSecure = !isSecure;
-        if (isSecure) {
-            windowLayoutParams.flags |= WindowManager.LayoutParams.FLAG_SECURE;
-        } else {
-            windowLayoutParams.flags &= ~WindowManager.LayoutParams.FLAG_SECURE;
-        }
-        updateWindowLayout();
     }
 
     /** The overlay permission may have changed while the app was in background. */
@@ -623,7 +604,6 @@ final class FloatingHost {
         if (content.isPlaying()) {
             isVideoCompleted = false;
         }
-        updateSecureFlag();
         updatePlayButton();
         updateProgress();
         if (roundProgressView != null) {
@@ -1318,7 +1298,6 @@ final class FloatingHost {
         private final RectF rect = new RectF();
         private final Path shapeProgress = new Path();
         final Runnable pollRunnable = this::invalidate;
-        private long lastSecureCheck;
 
         RoundProgressView(Context context) {
             super(context);
@@ -1346,12 +1325,6 @@ final class FloatingHost {
             removeCallbacks(pollRunnable);
             if (isDismissing) {
                 return;
-            }
-            // sharing may be restricted in the chat while the window is shown
-            final long now = SystemClock.elapsedRealtime();
-            if (now - lastSecureCheck > 500) {
-                lastSecureCheck = now;
-                updateSecureFlag();
             }
             if (content.isPlaying()) {
                 postInvalidateOnAnimation();

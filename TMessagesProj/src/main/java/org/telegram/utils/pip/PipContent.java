@@ -74,11 +74,6 @@ public interface PipContent {
         return false;
     }
 
-    /** The floating window is kept out of screenshots and screen recordings (FLAG_SECURE). */
-    default boolean isSecure() {
-        return false;
-    }
-
     /* Playback */
 
     /** Floating window shows play/pause, progress and seek gestures. */
