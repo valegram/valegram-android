@@ -8216,6 +8216,11 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     protected void deleteDialog(long did, int first, int onlyHistory, int max_id, boolean revoke, TLGen_InputPeer peer, long taskId) {
+        final boolean lostChat = first != 0 && !DialogObject.isEncryptedDialog(did) && DeletedArchive.of(currentAccount).isChatGone(did);
+        if (lostChat && onlyHistory == 1) {
+            deleteDialog(did, first, 0, max_id, false, peer, taskId);
+            return;
+        }
         if (onlyHistory == 2) {
             if (did == getUserConfig().getClientUserId()) {
                 getSavedMessagesController().deleteAllDialogs();
@@ -8266,15 +8271,14 @@ public class MessagesController extends BaseController implements NotificationCe
             if (did == getUserConfig().getClientUserId()) {
                 getSavedMessagesController().deleteAllDialogs();
             }
-            getMessagesStorage().deleteDialog(did, onlyHistory);
-            if (DialogObject.isUserDialog(did) || onlyHistory != 1) {
-                getTopicsController().onDialogDeleted(-did);
-            }
             TLGen_Dialog dialog = dialogs_dict.get(did);
             if (first == 2) {
                 leaveDeletedMessages(did, dialog, max_id);
             }
             getMessagesStorage().deleteDialog(did, onlyHistory);
+            if (DialogObject.isUserDialog(did) || onlyHistory != 1) {
+                getTopicsController().onDialogDeleted(-did);
+            }
             if (onlyHistory == 0 || onlyHistory == 3) {
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogDeleted, did, 0);
                 getNotificationsController().deleteNotificationChannel(did, 0);
@@ -8391,6 +8395,9 @@ public class MessagesController extends BaseController implements NotificationCe
             return;
         }
 
+        if (lostChat) {
+            return;
+        }
         if (!DialogObject.isEncryptedDialog(did)) {
             if (peer == null) {
                 peer = getInputPeer(did);
@@ -8401,7 +8408,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
             long newTaskId;
             if (!(peer instanceof TLGen_InputPeer_inputPeerChannel) || onlyHistory != 0) {
-                if (max_id_delete > 0 && max_id_delete != Integer.MAX_VALUE) {
+                if (max_id_delete > 0 && max_id_delete != Integer.MAX_VALUE && !DeletedArchive.of(currentAccount).isChatGone(did)) {
                     int current = deletedHistory.get(did, 0);
                     deletedHistory.put(did, Math.max(current, max_id_delete));
                 }
@@ -11290,7 +11297,8 @@ public class MessagesController extends BaseController implements NotificationCe
 
                 for (int a = 0; a < allDialogs.size(); a++) {
                     TLGen_Dialog oldDialog = allDialogs.get(a);
-                    if (!DialogObject.isEncryptedDialog(oldDialog.id)) {
+                    if (!DialogObject.isEncryptedDialog(oldDialog.id) && !DeletedArchive.of(currentAccount).isChatGone(oldDialog.id)
+                            && !(DialogObject.isUserDialog(oldDialog.id) && DeletedArchive.of(currentAccount).hasKeptMessages(oldDialog.id))) {
                         dialogs_dict.remove(oldDialog.id);
                         ArrayList<MessageObject> messages = dialogMessage.get(oldDialog.id);
                         dialogMessage.remove(oldDialog.id);
@@ -11313,6 +11321,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 for (int a = 0; a < new_dialogs_dict.size(); a++) {
                     long key = new_dialogs_dict.keyAt(a);
                     TLGen_Dialog value = new_dialogs_dict.valueAt(a);
+                    restoreChatIfBack(getChat(-key));
                     mediaDataController.processServerAiChatStyle(value.id, 0, value.draft); // [AI-ALWAYS]
                     if (value.draft instanceof TLGen_DraftMessage_draftMessage) {
                         mediaDataController.saveDraft(value.id, 0, value.draft, null, false);
@@ -11349,11 +11358,17 @@ public class MessagesController extends BaseController implements NotificationCe
 
                 dialogsEndReached.put(1, true);
                 serverDialogsEndReached.put(1, false);
+                if (DeletedArchive.of(currentAccount).hasGoneChats()) {
+                    for (int folderId = 0; folderId < 2; folderId++) {
+                        nextDialogsCacheOffset.put(folderId, 0);
+                        dialogsEndReached.put(folderId, false);
+                    }
+                }
 
                 int totalDialogsLoadCount = getUserConfig().getTotalDialogsCount(0);
                 long[] dialogsLoadOffset = getUserConfig().getDialogLoadOffsets(0);
                 if (totalDialogsLoadCount < 400 && dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetId] != -1 && dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetId] != Integer.MAX_VALUE) {
-                    loadDialogs(0, 0, 100, false);
+                    loadDialogs(0, 0, 100, DeletedArchive.of(currentAccount).hasGoneChats());
                 }
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
             });
@@ -11792,14 +11807,20 @@ public class MessagesController extends BaseController implements NotificationCe
                         if (!chat.megagroup) {
                             allowCheck = false;
                         }
-                        if (ChatObject.isNotInChat(chat) && (promoDialogId == 0 || promoDialogId != d.id)) {
+                        if (!isCacheLoad) {
+                            restoreChatIfBack(chat);
+                        }
+                        if (isNotInChat(chat) && (promoDialogId == 0 || promoDialogId != d.id)) {
                             continue;
                         }
                     }
                     channelsPts.put(-d.id, d.pts);
                 } else if (DialogObject.isChatDialog(d.id)) {
                     TLGen_Chat chat = chatsDict.get(-d.id);
-                    if (chat != null && (chat.migrated_to != null || ChatObject.isNotInChat(chat))) {
+                    if (!isCacheLoad) {
+                        restoreChatIfBack(chat);
+                    }
+                    if (chat != null && (chat.migrated_to != null || isNotInChat(chat))) {
                         continue;
                     }
                 }
@@ -12367,12 +12388,12 @@ public class MessagesController extends BaseController implements NotificationCe
                 if (promoDialogId == 0 || promoDialogId != message.dialog_id) {
                     if (message.peer_id != null && message.peer_id.channel_id != 0) {
                         TLGen_Chat chat = chatsDict.get(message.peer_id.channel_id);
-                        if (chat != null && ChatObject.isNotInChat(chat)) {
+                        if (chat != null && isNotInChat(chat)) {
                             continue;
                         }
                     } else if (message.peer_id != null && message.peer_id.chat_id != 0) {
                         TLGen_Chat chat = chatsDict.get(message.peer_id.chat_id);
-                        if (chat != null && (chat.migrated_to != null || ChatObject.isNotInChat(chat))) {
+                        if (chat != null && (chat.migrated_to != null || isNotInChat(chat))) {
                             continue;
                         }
                     }
@@ -12395,12 +12416,12 @@ public class MessagesController extends BaseController implements NotificationCe
                 if (promoDialogId == 0 || promoDialogId != d.id) {
                     if (DialogObject.isChannel(d)) {
                         TLGen_Chat chat = chatsDict.get(-d.id);
-                        if (chat != null && ChatObject.isNotInChat(chat)) {
+                        if (chat != null && isNotInChat(chat)) {
                             continue;
                         }
                     } else if (DialogObject.isChatDialog(d.id)) {
                         TLGen_Chat chat = chatsDict.get(-d.id);
-                        if (chat != null && (chat.migrated_to != null || ChatObject.isNotInChat(chat))) {
+                        if (chat != null && (chat.migrated_to != null || isNotInChat(chat))) {
                             continue;
                         }
                     }
@@ -14273,6 +14294,7 @@ public class MessagesController extends BaseController implements NotificationCe
             if (forceDelete) {
                 TLMethod_messages_deleteChat req = new TLMethod_messages_deleteChat();
                 req.chat_id = chatId;
+                chatsDeletedByUser.add(chatId);
                 getConnectionsManager().sendRequest(req, (response, error) -> {
 
                 });
@@ -15934,6 +15956,43 @@ public class MessagesController extends BaseController implements NotificationCe
         });
     }
 
+    private boolean isNotInChat(TLGen_Chat chat) {
+        return ChatObject.isNotInChat(chat) && (chat == null || !DeletedArchive.of(currentAccount).isChatGone(-chat.id));
+    }
+
+    private boolean restoreChatIfBack(TLGen_Chat chat) {
+        if (chat == null || ChatObject.isNotInChat(chat) || !DeletedArchive.of(currentAccount).isChatGone(-chat.id)) {
+            return false;
+        }
+        getMessagesStorage().keepRestoredChat(-chat.id, !ChatObject.isChannel(chat));
+        return true;
+    }
+
+    /** The official client has no dialog left when it gets back into a channel, so it starts over. */
+    private void reloadRestoredChannel(long channelId) {
+        Utilities.stageQueue.postRunnable(() -> {
+            channelsPts.delete(channelId);
+            getMessagesStorage().saveChannelPts(channelId, 0);
+            getChannelDifference(channelId, 1, 0, null);
+        });
+    }
+
+    private final Set<Long> chatsDeletedByUser = ConcurrentHashMap.newKeySet();
+
+    public void deleteUnavailableChat(long dialogId) {
+        if (DeletedArchive.of(currentAccount).isChatGone(dialogId)) {
+            return;
+        }
+        TLGen_Chat chat = getChat(-dialogId);
+        boolean onlyVisited = dialogs_dict.get(dialogId) == null && chat != null && chat.left;
+        if (DeletedArchive.enabled() && !onlyVisited) {
+            markChatGone(dialogId);
+            getMessagesStorage().keepRemovedChat(dialogId, null, () -> deleteDialog(dialogId, 0));
+        } else {
+            deleteDialog(dialogId, 0);
+        }
+    }
+
     /** Moves the top message and the read position off deleted messages, as the official client does when they go. */
     private void leaveDeletedMessages(long dialogId, TLGen_Dialog dialog, int newestLiveId) {
         final DeletedArchive archive = DeletedArchive.of(currentAccount);
@@ -15946,6 +16005,53 @@ public class MessagesController extends BaseController implements NotificationCe
         Integer readId = dialogs_read_inbox_max.get(dialogId);
         if (readId != null && archive.isDeleted(dialogId, readId)) {
             dialogs_read_inbox_max.put(dialogId, newestLiveId);
+        }
+    }
+
+    private int liveReadMax(long dialogId) {
+        int maxId = 0;
+        for (Integer readId : new Integer[]{dialogs_read_inbox_max.get(dialogId), dialogs_read_outbox_max.get(dialogId)}) {
+            if (readId != null && !DeletedArchive.of(currentAccount).isDeleted(dialogId, readId)) {
+                maxId = Math.max(maxId, readId);
+            }
+        }
+        return maxId;
+    }
+
+    private void removeDialogByServer(long dialogId, TLGen_Chat chat) {
+        if (DeletedArchive.of(currentAccount).isChatGone(dialogId)) {
+            return;
+        }
+        if (!isTakenAway(chat)) {
+            deleteDialog(dialogId, 0);
+            return;
+        }
+        final int readMax = liveReadMax(dialogId);
+        markChatGone(dialogId);
+        getMessagesStorage().keepRemovedChat(dialogId, ChatObject.isChannel(chat) ? null : maxId -> sayGoodbye(dialogId, Math.max(maxId, readMax)), () -> deleteDialog(dialogId, 0));
+    }
+
+    private void keepUnloadedChat(long dialogId, TLGen_Chat chat) {
+        if (dialogs_dict.get(dialogId) == null && isTakenAway(chat) && !DeletedArchive.of(currentAccount).isChatGone(dialogId) && !isNewsOnlyDialog(dialogId)) {
+            markChatGone(dialogId);
+            getMessagesStorage().keepRemovedChat(dialogId, null, () -> {});
+        }
+    }
+
+    boolean isTakenAway(TLGen_Chat chat) {
+        return DeletedArchive.enabled() && chat != null && !chatsDeletedByUser.contains(chat.id) && (chat instanceof TLGen_Chat_channelForbidden || chat instanceof TLGen_Chat_chatForbidden || chat.kicked);
+    }
+
+    /** The official client drops a basic group it was removed from and asks for its history to be deleted once. */
+    private void sayGoodbye(long dialogId, int maxId) {
+        deleteDialog(dialogId, 0, 0, maxId, false, null, 0);
+    }
+
+    private void markChatGone(long dialogId) {
+        DeletedArchive.of(currentAccount).markChatGone(dialogId);
+        TLGen_ChatFull info = fullChats.get(-dialogId);
+        if (info != null && info.migrated_from_chat_id != 0) {
+            DeletedArchive.of(currentAccount).noteUpgrade(-info.migrated_from_chat_id, dialogId);
         }
     }
 
@@ -18685,12 +18791,16 @@ public class MessagesController extends BaseController implements NotificationCe
                         TLGen_Update_updateChannel update = (TLGen_Update_updateChannel) baseUpdate;
                         TLGen_Dialog dialog = dialogs_dict.get(-update.channel_id);
                         TLGen_Chat chat = getChat(update.channel_id);
+                        if (restoreChatIfBack(chat)) {
+                            reloadRestoredChannel(update.channel_id);
+                        }
                         if (chat != null) {
                             if (dialog == null && chat instanceof TLGen_Chat_channel && !chat.left) {
                                 Utilities.stageQueue.postRunnable(() -> getChannelDifference(update.channel_id, 1, 0, null));
                             } else if (ChatObject.isNotInChat(chat) && dialog != null && !isNewsOnlyDialog(dialog.id) && (promoDialog == null || promoDialog.id != dialog.id)) {
-                                deleteDialog(dialog.id, 0);
+                                removeDialogByServer(dialog.id, chat);
                             }
+                            keepUnloadedChat(-update.channel_id, chat);
                             if (chat instanceof TLGen_Chat_channelForbidden || chat.kicked) {
                                 ChatObject.Call call = getGroupCall(chat.id, false);
                                 if (call != null) {
@@ -18711,6 +18821,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     } else if (baseUpdate instanceof TLGen_Update_updateChat) {
                         TLGen_Update_updateChat update = (TLGen_Update_updateChat) baseUpdate;
                         TLGen_Chat chat = getChat(update.chat_id);
+                        restoreChatIfBack(chat);
                         if (chat != null && (chat instanceof TLGen_Chat_chatForbidden || chat.kicked)) {
                             ChatObject.Call call = getGroupCall(chat.id, false);
                             if (call != null) {
@@ -18726,8 +18837,9 @@ public class MessagesController extends BaseController implements NotificationCe
                             }
                             TLGen_Dialog dialog = dialogs_dict.get(-chat.id);
                             if (dialog != null) {
-                                deleteDialog(dialog.id, 0);
+                                removeDialogByServer(dialog.id, chat);
                             }
+                            keepUnloadedChat(-chat.id, chat);
                         }
                         updateMask |= UPDATE_MASK_CHAT;
                         loadFullChat(update.chat_id, 0, true);
