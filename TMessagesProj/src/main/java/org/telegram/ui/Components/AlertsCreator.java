@@ -7673,6 +7673,28 @@ public class AlertsCreator {
         void didPressedNewCard();
     }
 
+    private static boolean isKeptOnly(MessageObject selectedMessage, SparseArray<MessageObject>[] selectedMessages, MessageObject.GroupedMessages selectedGroup) {
+        if (selectedGroup != null) {
+            for (MessageObject message : selectedGroup.messages) {
+                if (!message.isDeletedFromServer()) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        if (selectedMessage != null) {
+            return selectedMessage.isDeletedFromServer();
+        }
+        for (SparseArray<MessageObject> messages : selectedMessages) {
+            for (int i = 0; i < messages.size(); i++) {
+                if (!messages.valueAt(i).isDeletedFromServer()) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     public static void createDeleteMessagesAlert(BaseFragment fragment, TLRPC.User user, TLRPC.Chat chat, TLRPC.EncryptedChat encryptedChat, TLRPC.ChatFull chatInfo, long mergeDialogId, MessageObject selectedMessage, SparseArray<MessageObject>[] selectedMessages, MessageObject.GroupedMessages selectedGroup, int topicId, int mode, TLRPC.ChannelParticipant[] channelParticipants, Runnable onDelete, Runnable hideDim, Theme.ResourcesProvider resourcesProvider) {
         final boolean scheduled = mode == ChatActivity.MODE_SCHEDULED;
         final boolean isSavedMessages = mode == ChatActivity.MODE_SAVED;
@@ -7752,7 +7774,7 @@ public class AlertsCreator {
                                 for (int a = 0; a < selectedGroup.messages.size(); a++) {
                                     MessageObject messageObject = selectedGroup.messages.get(a);
                                     ids.add(messageObject.getId());
-                                    if (encryptedChat != null && messageObject.messageOwner.random_id != 0 && messageObject.type != 10) {
+                                    if (encryptedChat != null && messageObject.messageOwner.random_id != 0 && messageObject.type != 10 && !messageObject.isKeptDeleted()) {
                                         if (random_ids == null) {
                                             random_ids = new ArrayList<>();
                                         }
@@ -7761,7 +7783,7 @@ public class AlertsCreator {
                                 }
                             } else {
                                 ids.add(selectedMessage.getId());
-                                if (encryptedChat != null && selectedMessage.messageOwner.random_id != 0 && selectedMessage.type != 10) {
+                                if (encryptedChat != null && selectedMessage.messageOwner.random_id != 0 && selectedMessage.type != 10 && !selectedMessage.isKeptDeleted()) {
                                     random_ids = new ArrayList<>();
                                     random_ids.add(selectedMessage.messageOwner.random_id);
                                 }
@@ -7781,7 +7803,7 @@ public class AlertsCreator {
                                     random_ids = new ArrayList<>();
                                     for (int b = 0; b < selectedMessages[a].size(); b++) {
                                         MessageObject msg = selectedMessages[a].valueAt(b);
-                                        if (msg.messageOwner.random_id != 0 && msg.type != 10) {
+                                        if (msg.messageOwner.random_id != 0 && msg.type != 10 && !msg.isKeptDeleted()) {
                                             random_ids.add(msg.messageOwner.random_id);
                                         }
                                     }
@@ -7856,7 +7878,8 @@ public class AlertsCreator {
         boolean hasNotOut = false;
         int myMessagesCount = 0;
         boolean canDeleteInbox = encryptedChat == null && user != null && canRevokeInbox && revokeTimeLimit == 0x7fffffff;
-        if (chat != null && chat.megagroup && !scheduled && !isSavedMessages) {
+        final boolean keptOnly = isKeptOnly(selectedMessage, selectedMessages, selectedGroup);
+        if (!keptOnly && chat != null && chat.megagroup && !scheduled && !isSavedMessages) {
             ArrayList<MessageObject> messages = new ArrayList<>();
             if (selectedMessage != null) {
                 if (selectedMessage.messageOwner.action == null || selectedMessage.messageOwner.action instanceof TLRPC.TL_messageActionEmpty ||
@@ -7996,7 +8019,7 @@ public class AlertsCreator {
                 builder.setView(frameLayout);
                 builder.setCustomViewOffset(9);
             }
-        } else if (!scheduled && !isSavedMessages && !ChatObject.isChannel(chat) && encryptedChat == null) {
+        } else if (!keptOnly && !scheduled && !isSavedMessages && !ChatObject.isChannel(chat) && encryptedChat == null) {
             if (user != null && user.id != UserConfig.getInstance(currentAccount).getClientUserId() && (!user.bot || user.support) || chat != null) {
                 if (selectedMessage != null) {
                     boolean hasOutgoing = !selectedMessage.isSendError() && (
@@ -8076,7 +8099,7 @@ public class AlertsCreator {
                         }
 
                         ids.add(messageObject.getId());
-                        if (encryptedChat != null && messageObject.messageOwner.random_id != 0 && messageObject.type != 10) {
+                        if (encryptedChat != null && messageObject.messageOwner.random_id != 0 && messageObject.type != 10 && !messageObject.isKeptDeleted()) {
                             if (random_ids == null) {
                                 random_ids = new ArrayList<>();
                             }
@@ -8088,7 +8111,7 @@ public class AlertsCreator {
                         ephemeralMessages.add(selectedMessage);
                     } else {
                         ids.add(selectedMessage.getId());
-                        if (encryptedChat != null && selectedMessage.messageOwner.random_id != 0 && selectedMessage.type != 10) {
+                        if (encryptedChat != null && selectedMessage.messageOwner.random_id != 0 && selectedMessage.type != 10 && !selectedMessage.isKeptDeleted()) {
                             random_ids = new ArrayList<>();
                             random_ids.add(selectedMessage.messageOwner.random_id);
                         }
@@ -8114,7 +8137,7 @@ public class AlertsCreator {
                         random_ids = new ArrayList<>();
                         for (int b = 0; b < selectedMessages[a].size(); b++) {
                             MessageObject msg = selectedMessages[a].valueAt(b);
-                            if (msg.messageOwner.random_id != 0 && msg.type != 10) {
+                            if (msg.messageOwner.random_id != 0 && msg.type != 10 && !msg.isKeptDeleted()) {
                                 random_ids.add(msg.messageOwner.random_id);
                             }
                         }

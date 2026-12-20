@@ -16590,6 +16590,88 @@ public class MessagesStorage extends BaseController {
         });
     }
 
+    /**
+     * The closest message id before or after {@code messageId} that a client without the deleted messages has, or 0.
+     * With {@code adjacent} it must not lie behind a gap in the stored history.
+     */
+    public int nearestLiveMessage(long dialogId, long topicId, int messageId, boolean older, boolean adjacent) {
+        if (Thread.currentThread() == storageQueue) {
+            return nearestLiveMessageInternal(dialogId, topicId, messageId, older, adjacent);
+        }
+        CountDownLatch countDownLatch = new CountDownLatch(1);
+        int[] live = new int[1];
+        storageQueue.postRunnable(() -> {
+            live[0] = nearestLiveMessageInternal(dialogId, topicId, messageId, older, adjacent);
+            countDownLatch.countDown();
+        });
+        try {
+            countDownLatch.await();
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+        return live[0];
+    }
+
+    private int nearestLiveMessageInternal(long dialogId, long topicId, int messageId, boolean older, boolean adjacent) {
+        final String table = topicId != 0 ? "messages_topics" : "messages_v2";
+        final String topic = topicId != 0 ? " AND topic_id = " + topicId : "";
+        SQLiteCursor cursor = null;
+        try {
+            cursor = database.queryFinalized(String.format(Locale.US, "SELECT %s(mid) FROM %s WHERE uid = %d AND mid > 0 AND mid %s %d%s%s", older ? "MAX" : "MIN", table, dialogId, older ? "<" : ">", messageId, topic, DeletedArchive.onlyLive(table)));
+            final int live = cursor.next() ? cursor.intValue(0) : 0;
+            if (live == 0 || !adjacent) {
+                return live;
+            }
+            cursor.dispose();
+            cursor = database.queryFinalized(String.format(Locale.US, "SELECT 1 FROM %s WHERE uid = %d%s AND start < %d AND end > %d LIMIT 1", topicId != 0 ? "messages_holes_topics" : "messages_holes", dialogId, topic, Math.max(live, messageId), Math.min(live, messageId)));
+            return cursor.next() ? 0 : live;
+        } catch (Exception e) {
+            checkSQLException(e);
+            return 0;
+        } finally {
+            if (cursor != null) {
+                cursor.dispose();
+            }
+        }
+    }
+
+    public void searchKeptMessages(TLRPC.TL_messages_search request, Utilities.Callback<TLRPC.messages_Messages> done) {
+        storageQueue.postRunnable(() -> {
+            final long dialogId = DialogObject.getPeerDialogId(request.peer);
+            final String needle = request.q == null ? "" : request.q.toLowerCase();
+            final long fromId = DialogObject.getPeerDialogId(request.from_id);
+            final String where = (request.top_msg_id != 0 ? "messages_topics WHERE topic_id = " + request.top_msg_id + " AND" : "messages_v2 WHERE") + " mid > 0 AND uid = " + dialogId
+                    + (request.min_date > 0 ? " AND date > " + request.min_date : "") + (request.max_date > 0 ? " AND date < " + request.max_date : "");
+            final int[] total = new int[1];
+            final TLRPC.messages_Messages found = readLostMessages(dialogId, "SELECT data, mid, read_state FROM " + where + " ORDER BY mid DESC", message -> {
+                if (TextUtils.isEmpty(message.message) || !message.message.toLowerCase().contains(needle) || fromId != 0 && MessageObject.getFromChatId(message) != fromId) {
+                    return false;
+                }
+                total[0]++;
+                return (request.offset_id <= 0 || message.id < request.offset_id);
+            });
+            while (found.messages.size() > request.limit) {
+                found.messages.remove(found.messages.size() - 1);
+            }
+            found.count = total[0];
+            done.run(found);
+        });
+    }
+
+    /** What {@code messages.getHistory} would return for a chat the server no longer shows, from the stored messages. */
+    public void loadLostHistory(long dialogId, long topicId, int offsetId, int offsetDate, int addOffset, int limit, int maxId, int minId, Utilities.Callback<TLRPC.messages_Messages> done) {
+        storageQueue.postRunnable(() -> {
+            final String from = topicId != 0 ? "messages_topics WHERE uid = " + dialogId + " AND topic_id = " + topicId + " AND mid > 0" : "messages_v2 WHERE uid = " + dialogId + " AND mid > 0";
+            final int newer = offsetId > 0 ? countRows(from + " AND mid >= " + offsetId) : offsetDate > 0 ? countRows(from + " AND date >= " + offsetDate) : 0;
+            final int start = Math.max(0, newer + addOffset);
+            final int count = limit + Math.min(0, newer + addOffset);
+            final String bounds = (maxId > 0 ? " AND mid < " + maxId : "") + (minId > 0 ? " AND mid > " + minId : "");
+            final TLRPC.messages_Messages history = readLostMessages(dialogId, "SELECT data, mid, read_state FROM " + from + bounds + " ORDER BY mid DESC LIMIT " + Math.max(0, count) + " OFFSET " + start, message -> true);
+            history.count = countRows(from);
+            done.run(history);
+        });
+    }
+
     /** Where the server has nothing older, kept messages may still lie below the last gap. */
     private int oldestStoredMessage(long dialogId, long topicId) throws SQLiteException {
         SQLiteCursor cursor = database.queryFinalized("SELECT MIN(mid) FROM " + (topicId != 0 ? "messages_topics WHERE topic_id = " + topicId + " AND" : "messages_v2 WHERE") + " mid > 0 AND uid = " + dialogId);
@@ -16599,6 +16681,70 @@ public class MessagesStorage extends BaseController {
         } finally {
             cursor.dispose();
         }
+    }
+
+    private int countRows(String from) {
+        SQLiteCursor cursor = null;
+        try {
+            cursor = database.queryFinalized("SELECT COUNT(*) FROM " + from);
+            return cursor.next() ? cursor.intValue(0) : 0;
+        } catch (Exception e) {
+            checkSQLException(e);
+            return 0;
+        } finally {
+            if (cursor != null) {
+                cursor.dispose();
+            }
+        }
+    }
+
+    private TLRPC.messages_Messages readLostMessages(long dialogId, String query, Utilities.CallbackReturn<TLRPC.Message, Boolean> matches) {
+        final TLRPC.messages_Messages result = new TLRPC.TL_messages_messagesSlice();
+        final ArrayList<Long> userIds = new ArrayList<>();
+        final ArrayList<Long> chatIds = new ArrayList<>();
+        SQLiteCursor cursor = null;
+        try {
+            cursor = database.queryFinalized(query);
+            while (cursor.next()) {
+                NativeByteBuffer data = cursor.byteBufferValue(0);
+                if (data == null) {
+                    continue;
+                }
+                TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                if (message != null) {
+                    message.readAttachPath(data, getUserConfig().clientUserId);
+                }
+                data.reuse();
+                if (message == null) {
+                    continue;
+                }
+                message.id = cursor.intValue(1);
+                if (!matches.run(message)) {
+                    continue;
+                }
+                message.dialog_id = dialogId;
+                MessageObject.setUnreadFlags(message, cursor.intValue(2));
+                result.messages.add(message);
+                addUsersAndChatsFromMessage(message, userIds, chatIds, null);
+            }
+            cursor.dispose();
+            cursor = null;
+            userIds.removeIf(id -> getMessagesController().getUser(id) != null);
+            chatIds.removeIf(id -> getMessagesController().getChat(id) != null);
+            if (!userIds.isEmpty()) {
+                getUsersInternal(userIds, result.users);
+            }
+            if (!chatIds.isEmpty()) {
+                getChatsInternal(TextUtils.join(",", chatIds), result.chats);
+            }
+        } catch (Exception e) {
+            checkSQLException(e);
+        } finally {
+            if (cursor != null) {
+                cursor.dispose();
+            }
+        }
+        return result;
     }
 
     public ArrayList<Integer> keepPushedMessages(long dialogId, boolean box, ArrayList<Integer> messages) {

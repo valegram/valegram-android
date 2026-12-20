@@ -11,6 +11,7 @@ package org.telegram.messenger;
 import android.text.TextUtils;
 import android.util.SparseArray;
 
+import org.telegram.messenger.fork.DeletedShield;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
@@ -837,6 +838,9 @@ public class FileLoader extends BaseController {
         }
         if (fileName.startsWith("0_0")) {
             FileLog.e(new RuntimeException("cant get hash from " + document));
+            return null;
+        }
+        if (DeletedShield.isKept(currentAccount, parentObject) && (document == null || !getPathToAttach(document).exists())) {
             return null;
         }
         if (cacheType != 10 && !TextUtils.isEmpty(fileName) && !fileName.contains("" + Integer.MIN_VALUE)) {

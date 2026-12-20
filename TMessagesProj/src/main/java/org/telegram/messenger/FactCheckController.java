@@ -103,6 +103,9 @@ public class FactCheckController {
             return messageObject.messageOwner.factcheck;
         }
 
+        if (messageObject.isKeptDeleted()) {
+            return messageObject.messageOwner.factcheck;
+        }
         final Key key = Key.of(messageObject);
         if (key == null) return null;
         if (key.messageId < 0) return null;

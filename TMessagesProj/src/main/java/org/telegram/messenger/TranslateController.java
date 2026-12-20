@@ -665,7 +665,7 @@ public class TranslateController extends BaseController {
     }
 
     private void checkTranslation(MessageObject messageObject, boolean onScreen, boolean keepReply) {
-        if (messageObject == null || messageObject.messageOwner == null) {
+        if (messageObject == null || messageObject.messageOwner == null || messageObject.isKeptDeleted()) {
             return;
         }
 

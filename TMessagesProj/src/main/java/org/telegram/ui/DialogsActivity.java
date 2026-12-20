@@ -136,6 +136,7 @@ import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.utils.FBool;
 import org.telegram.messenger.utils.GradientProtectionDrawable;
 import org.telegram.messenger.utils.SearchTextWatcher;
+import org.telegram.messenger.fork.DeletedArchive;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLObject;
@@ -3873,7 +3874,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         if (filter != null) {
                             if (checked) {
                                 for (int a = 0; a < selectedDialogs.size(); a++) {
-                                    filter.neverShow.add(selectedDialogs.get(a));
+                                    if (!DeletedArchive.of(currentAccount).isChatGone(selectedDialogs.get(a))) {
+                                        filter.neverShow.add(selectedDialogs.get(a));
+                                    }
                                     filter.alwaysShow.remove(selectedDialogs.get(a));
                                 }
                                 FilterCreateActivity.saveFilterToServer(filter, filter.flags, filter.name, filter.entities, filter.title_noanimate, filter.color, filter.alwaysShow, filter.neverShow, filter.pinnedDialogs, false, false, true, true, false, DialogsActivity.this, null);
@@ -7031,6 +7034,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             int post = dialog.top_message; // an album's lowest of the parts the row previews
             ArrayList<MessageObject> shown = getMessagesController().dialogMessage.get(dialogId);
             if (shown != null) for (MessageObject m : shown) if (m.getId() > 0) post = Math.min(post, m.getId());
+            if (DeletedArchive.of(currentAccount).isKept(dialogId, post)) continue;
             rows.add(new long[] {dialogId, post, (long) child.getY()}); // moved by a new message: its 2 s start again
         }
         listViews.still(rows);
@@ -8617,7 +8621,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         getUndoView().showWithAction(dialogId, UndoView.ACTION_ADDED_TO_FOLDER, alwaysShow.size(), folder, null, null);
                     } else {
                         folder.alwaysShow.remove(dialogId);
-                        folder.neverShow.add(dialogId);
+                        if (!DeletedArchive.of(currentAccount).isChatGone(dialogId)) {
+                            folder.neverShow.add(dialogId);
+                        }
                         FilterCreateActivity.saveFilterToServer(folder, folder.flags, folder.name, folder.entities, folder.title_noanimate, folder.color, folder.alwaysShow, folder.neverShow, folder.pinnedDialogs, false, false, true, true, false, DialogsActivity.this, null);
                         getUndoView().showWithAction(dialogId, UndoView.ACTION_REMOVED_FROM_FOLDER, alwaysShow.size(), folder, null, null);
                     }
@@ -8761,7 +8767,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             hasPinAction[0] = !(newPinnedSecretCount + pinnedSecretCount > maxPinnedCount || newPinnedCount + pinnedCount - alreadyAdded > maxPinnedCount);
         }
 
-        if (hasPinAction[0]) {
+        if (hasPinAction[0] && !(filter != null && DeletedArchive.of(currentAccount).isChatGone(dialogId))) {
             ActionBarMenuSubItem unpinItem = new ActionBarMenuSubItem(getParentActivity(), !hasFolders && isCommunityCell, false);
             if (isDialogPinned(dialog)) {
                 unpinItem.setTextAndIcon(LocaleController.getString(R.string.UnpinMessage), R.drawable.msg_unpin);
@@ -9575,6 +9581,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             boolean isBot = user != null && user.bot && !MessagesController.isSupportUser(user);
             if (action == pin || action == pin2) {
                 if (canPinCount != 0) {
+                    if (filter != null && DeletedArchive.of(currentAccount).isChatGone(selectedDialog)) {
+                        continue;
+                    }
                     if (isDialogPinned(dialog)) {
                         continue;
                     }

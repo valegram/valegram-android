@@ -9,6 +9,7 @@
 package org.telegram.messenger;
 
 import org.telegram.messenger.fork.DeletedArchive;
+import org.telegram.messenger.fork.DeletedShield;
 import org.telegram.messenger.simbinding.SimBindController;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
@@ -5577,6 +5578,7 @@ public class MessagesController extends BaseController implements NotificationCe
             req.channel = getInputChannel(chatId);
             req.limit = 100;
             req.filter = new TLRPC.TL_channelParticipantsAdmins();
+            permitAfterLoss(chatId, req);
             getConnectionsManager().sendRequest(req, (response, error) -> {
                 if (response instanceof TLRPC.TL_channels_channelParticipants) {
                     processLoadedAdminsResponse(chatId, (TLRPC.TL_channels_channelParticipants) response);
@@ -5608,6 +5610,23 @@ public class MessagesController extends BaseController implements NotificationCe
         });
     }
 
+    private final ConcurrentHashMap<Long, Long> lostChatUpdates = new ConcurrentHashMap<>();
+
+    /** The official client asks for the full chat after each update about it, including the one that removes the user. */
+    private void loadFullChatOnUpdate(long chatId) {
+        if (DeletedArchive.of(currentAccount).isChatGone(-chatId)) {
+            lostChatUpdates.put(chatId, SystemClock.elapsedRealtime());
+        }
+        loadFullChat(chatId, 0, true);
+    }
+
+    private void permitAfterLoss(long chatId, TLObject request) {
+        Long updated = lostChatUpdates.get(chatId);
+        if (updated != null && SystemClock.elapsedRealtime() - updated < 5000) {
+            DeletedShield.permit(request);
+        }
+    }
+
     public void loadFullChat(long chatId, int classGuid, boolean force) {
         long lastLoadedTime = loadedFullChats.get(chatId, 0);
         boolean loaded = lastLoadedTime > 0;
@@ -5631,6 +5650,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 reloadDialogsReadValue(null, dialogId);
             }
         }
+        permitAfterLoss(chatId, request);
         int reqId = getConnectionsManager().sendRequest(request, (response, error) -> {
             if (error == null) {
                 TLRPC.TL_messages_chatFull res = (TLRPC.TL_messages_chatFull) response;
@@ -9912,7 +9932,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 getConnectionsManager().bindRequestToGuid(reqId, classGuid);
             } else {
                 final boolean skipPeerDialog = skipPeerDialogOnLoadGuids.contains(classGuid) && dialogs_dict.get(dialogId) == null;
-                if (!ChatObject.isMonoForum(chat) && loadDialog && !skipPeerDialog && (load_type == LOAD_AROUND_MESSAGE || load_type == LOAD_FROM_UNREAD) && last_message_id == 0) {
+                if (!ChatObject.isMonoForum(chat) && loadDialog && !skipPeerDialog && !DeletedArchive.of(currentAccount).isChatGone(dialogId) && (load_type == LOAD_AROUND_MESSAGE || load_type == LOAD_FROM_UNREAD) && last_message_id == 0) {
                     TLRPC.TL_messages_getPeerDialogs req = new TLRPC.TL_messages_getPeerDialogs();
                     TLRPC.InputPeer inputPeer = getInputPeer(dialogId);
                     TLRPC.TL_inputDialogPeer inputDialogPeer = new TLRPC.TL_inputDialogPeer();
@@ -10717,7 +10737,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 ArrayList<TLRPC.Dialog> dialogs = getDialogs(folderId);
                 for (int a = dialogs.size() - 1; a >= 0; a--) {
                     TLRPC.Dialog dialog = dialogs.get(a);
-                    if (dialog.pinned) {
+                    if (dialog.pinned || DeletedArchive.of(currentAccount).isChatGone(dialog.id)) {
                         continue;
                     }
                     if (!DialogObject.isEncryptedDialog(dialog.id) && dialog.top_message > 0) {
@@ -10731,7 +10751,7 @@ public class MessagesController extends BaseController implements NotificationCe
                                 }
                             }
                         }
-                        if (lastMessage != null && lastMessage.getId() > 0) {
+                        if (lastMessage != null && lastMessage.getId() > 0 && !lastMessage.isKeptDeleted()) {
                             req.offset_date = lastMessage.messageOwner.date;
                             req.offset_id = lastMessage.messageOwner.id;
                             long id;
@@ -12636,6 +12656,9 @@ public class MessagesController extends BaseController implements NotificationCe
         long dialogId = messageObject.getDialogId();
         getMessagesStorage().markMessagesContentAsRead(dialogId, arrayList, 0, 0);
         getNotificationCenter().postNotificationName(NotificationCenter.messagesReadContent, dialogId, arrayList);
+        if (messageObject.isKeptDeleted()) {
+            return;
+        }
         if (messageObject.getId() < 0) {
             markMessageAsRead(messageObject.getDialogId(), messageObject.messageOwner.random_id, Integer.MIN_VALUE);
         } else {
@@ -18753,7 +18776,7 @@ public class MessagesController extends BaseController implements NotificationCe
                             }
                         }
                         updateMask |= UPDATE_MASK_CHAT;
-                        loadFullChat(update.channel_id, 0, true);
+                        loadFullChatOnUpdate(update.channel_id);
                     } else if (baseUpdate instanceof TL_update.TL_updateChat) {
                         TL_update.TL_updateChat update = (TL_update.TL_updateChat) baseUpdate;
                         TLRPC.Chat chat = getChat(update.chat_id);
@@ -18779,7 +18802,7 @@ public class MessagesController extends BaseController implements NotificationCe
                             keepUnloadedChat(-chat.id, chat);
                         }
                         updateMask |= UPDATE_MASK_CHAT;
-                        loadFullChat(update.chat_id, 0, true);
+                        loadFullChatOnUpdate(update.chat_id);
                     } else if (baseUpdate instanceof TL_update.TL_updateChatDefaultBannedRights) {
                         TL_update.TL_updateChatDefaultBannedRights update = (TL_update.TL_updateChatDefaultBannedRights) baseUpdate;
                         long chatId;

@@ -199,7 +199,7 @@ public class ChatActivityMessageMetricsView extends View implements ViewTreeObse
     private long[] source(MessageObject m) {
         TLRPC.MessageFwdHeader fwd = m.messageOwner.fwd_from;
         long from = fwd != null && fwd.from_id instanceof TLRPC.TL_peerChannel ? fwd.from_id.channel_id : 0;
-        return m.getId() > 0 ? FeedTelemetry.source(channel, dialogId, m.getId(), from, fwd != null ? fwd.channel_post : 0) : null;
+        return m.getId() > 0 && !m.isKeptDeleted() ? FeedTelemetry.source(channel, dialogId, m.getId(), from, fwd != null ? fwd.channel_post : 0) : null;
     }
 
     /**

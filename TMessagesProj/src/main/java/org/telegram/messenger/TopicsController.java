@@ -8,6 +8,7 @@ import android.text.TextUtils;
 import androidx.collection.LongSparseArray;
 
 import org.telegram.SQLite.SQLiteCursor;
+import org.telegram.messenger.fork.DeletedArchive;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.support.LongSparseLongArray;
 import org.telegram.tgnet.ConnectionsManager;
@@ -109,7 +110,7 @@ public class TopicsController extends BaseController {
                 getForumTopics.offset_id = Integer.MAX_VALUE;
                 getForumTopics.offset_date = 0;
                 getForumTopics.offset_peer = new TLRPC.TL_inputPeerEmpty();
-                getForumTopics.hash = expected != null ?
+                getForumTopics.hash = expected != null && !hasDeletedTopMessage(chatId, expected) ?
                     calculateHashSavedDialogs(expected, 0, Math.min(expected.size(), MAX_PRELOAD_COUNT)): 0;
             } else if (loadType == LOAD_TYPE_LOAD_NEXT) {
                 getForumTopics.limit = 100;
@@ -1502,6 +1503,15 @@ public class TopicsController extends BaseController {
         return 0;
     }
 
+
+    private boolean hasDeletedTopMessage(long chatId, ArrayList<TLRPC.TL_forumTopic> topics) {
+        for (int i = 0; i < Math.min(topics.size(), MAX_PRELOAD_COUNT); i++) {
+            if (DeletedArchive.of(currentAccount).isDeleted(-chatId, topics.get(i).top_message)) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     public static long calculateHashSavedDialogs(ArrayList<TLRPC.TL_forumTopic> topics, int start, int limit) {
         if (topics == null) {

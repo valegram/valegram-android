@@ -9,6 +9,7 @@ import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.support.LongSparseLongArray;
+import org.telegram.messenger.fork.DeletedArchive;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
@@ -117,7 +118,7 @@ public class UserListPoller {
                 }
             } else {
                 TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
-                if (ChatObject.isChannel(chat) && !ChatObject.isMonoForum(chat)) {
+                if (ChatObject.isChannel(chat) && !ChatObject.isMonoForum(chat) && !DeletedArchive.of(currentAccount).isChatGone(dialogId)) {
                     long lastPollTime = userPollLastTime.get(dialogId, 0);
                     if (currentTime - lastPollTime > 60 * 60 * 1000) {
                         userPollLastTime.put(dialogId, currentTime);

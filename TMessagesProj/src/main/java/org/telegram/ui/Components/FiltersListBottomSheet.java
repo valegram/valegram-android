@@ -32,6 +32,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.fork.DeletedArchive;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
@@ -378,6 +379,9 @@ public class FiltersListBottomSheet extends BottomSheet implements NotificationC
                 } else {
                     continue;
                 }
+            }
+            if (DeletedArchive.of(fragment.getCurrentAccount()).isChatGone(did)) {
+                continue;
             }
             if (filter != null && (always && filter.alwaysShow.contains(did) || !always && filter.neverShow.contains(did))) {
                 continue;
