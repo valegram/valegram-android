@@ -95,7 +95,6 @@ import androidx.viewpager.widget.ViewPager;
 import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BotWebViewVibrationEffect;
-import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.Emoji;
@@ -9987,10 +9986,6 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                     WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR |
                     WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS |
                     WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION;
-                if (!BuildVars.DEBUG_PRIVATE_VERSION) {
-                    params.flags |= WindowManager.LayoutParams.FLAG_SECURE;
-                    AndroidUtilities.logFlagSecure();
-                }
                 params.flags |= WindowManager.LayoutParams.FLAG_FULLSCREEN;
                 params.flags |= WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
                 if (Build.VERSION.SDK_INT >= 28) {

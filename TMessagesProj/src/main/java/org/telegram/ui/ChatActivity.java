@@ -2898,7 +2898,7 @@ public class ChatActivity extends BaseFragment implements
 
         transitionAnimationGlobalIndex = NotificationCenter.getGlobalInstance().setAnimationInProgress(transitionAnimationGlobalIndex, new int[0]);
 
-        if (currentUser != null && Build.VERSION.SDK_INT < 23) {
+        if (false) {
             MediaController.getInstance().startMediaObserver();
         }
 
@@ -8882,10 +8882,7 @@ public class ChatActivity extends BaseFragment implements
         });
         chatScrollHelper.setAnimationCallback(chatScrollHelperCallback);
 
-        flagSecure = new FlagSecureReason(getParentActivity().getWindow(), () ->
-            currentEncryptedChat != null ||
-            isPeerNoForwards()
-        );
+        flagSecure = new FlagSecureReason(getParentActivity().getWindow(), () -> false);
 
         if (oldMessage != null) {
             chatActivityEnterView.setFieldText(oldMessage);

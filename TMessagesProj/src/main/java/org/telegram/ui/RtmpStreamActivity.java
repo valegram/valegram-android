@@ -69,7 +69,6 @@ import androidx.dynamicanimation.animation.SpringForce;
 
 import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.LocaleController;
@@ -524,10 +523,6 @@ public class RtmpStreamActivity extends Dialog implements NotificationCenter.Not
             // the screen has nothing to type into: the keyboard stays with the chat under it
             | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM;
         params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING;
-        if (!BuildVars.DEBUG_PRIVATE_VERSION) {
-            params.flags |= WindowManager.LayoutParams.FLAG_SECURE;
-            AndroidUtilities.logFlagSecure();
-        }
         AndroidUtilities.applyEdgeToEdgeLayoutParams(params);
         if (Build.VERSION.SDK_INT >= 30) {
             // the window takes the whole screen; the insets come to the content

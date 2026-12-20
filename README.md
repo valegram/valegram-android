@@ -10,6 +10,7 @@ A bullshit-free Telegram fork: secure, reproducible, invisible to Telegram serve
 - Account limit raised to 32
 - Premium annoyances removed
 - Gifts, rating system and crypto balance hidden
+- Screenshots and screen recording allowed in all chats and channels
 
 **[Download Valegram for Android](https://git.valegram.org/valegram/valegram-android/releases/latest)** · **[See fork's commits](https://git.valegram.org/valegram/valegram-android/compare/upstream...master)**
 

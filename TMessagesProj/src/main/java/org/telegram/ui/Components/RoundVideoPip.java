@@ -8,10 +8,8 @@ import android.graphics.SurfaceTexture;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessageObject;
-import org.telegram.messenger.MessagesController;
 import org.telegram.utils.pip.PipContent;
 import org.telegram.utils.pip.PipCoordinator;
 import org.telegram.utils.pip.PipSession;
@@ -74,19 +72,6 @@ public final class RoundVideoPip implements PipContent {
     @Override
     public boolean isOverlayAllowed() {
         return false;
-    }
-
-    @Override
-    public boolean isSecure() {
-        final MessageObject message = getMessage();
-        if (message == null) {
-            return false;
-        }
-        if (message.isRoundOnce() || message.messageOwner != null && message.messageOwner.noforwards) {
-            return true;
-        }
-        final long dialogId = message.getDialogId();
-        return DialogObject.isEncryptedDialog(dialogId) || MessagesController.getInstance(message.currentAccount).isPeerNoForwards(dialogId);
     }
 
     @Override
