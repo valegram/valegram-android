@@ -197,6 +197,7 @@
     <string name="NewSecretChat">New Secret Chat</string>
     <string name="AwaitingEncryption">Waiting for %s to get online...</string>
     <string name="EncryptionRejected">Secret chat cancelled</string>
+    <string name="SecretChatClearedByPeer">%1$s cleared this chat</string>
     <string name="EncryptionProcessing">Exchanging encryption keys...</string>
     <string name="EncryptedChatStartedOutgoing">%s joined your secret chat.</string>
     <string name="EncryptedChatStartedIncoming">You joined the secret chat.</string>
