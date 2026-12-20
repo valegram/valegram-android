@@ -1468,6 +1468,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     public boolean hasDiscussion;
     public boolean isPinned;
     private boolean wasPinned;
+    private boolean keptDeleted;
     public boolean isReportChat;
     public long linkedChatId;
     public boolean isRepliesChat;
@@ -1668,6 +1669,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private float drawTimeY;
     public StaticLayout timeLayout;
     public int timeWidth;
+    private static final int KEPT_DELETED_ICON_SIZE = 11;
+    private static Drawable keptDeletedIcon;
+    private static int keptDeletedIconColor;
     int timeTextWidth;
     public int timeX;
     public int signWidth;
@@ -6280,6 +6284,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 currentMessageObject == messageObject && (isUserDataChanged() || photoNotSet) ||
                 lastPostAuthor != messageObject.messageOwner.post_author ||
                 wasPinned != isPinned ||
+                keptDeleted != messageObject.isKeptDeleted() ||
                 newReply != lastReplyMessage ||
                 messageObject.translated != lastTranslated;
         boolean groupChanged = groupedMessages != currentMessagesGroup;
@@ -15791,6 +15796,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (isPinned) {
             timeWidth += Theme.chat_msgInPinnedDrawable.getIntrinsicWidth() + dp(3);
         }
+        keptDeleted = messageObject.isKeptDeleted();
+        if (keptDeleted) {
+            timeWidth += dp(KEPT_DELETED_ICON_SIZE + 3);
+        }
         if (messageObject.scheduled) {
             if (messageObject.isSendError()) {
                 timeWidth += dp(18);
@@ -21905,7 +21914,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 reactionsLayoutInBubble.draw(canvas, transitionParams.animateChangeProgress, null);
             }
 
-            if (ChatObject.isChannel(currentChat) && !currentChat.megagroup || (currentMessageObject.messageOwner.flags & TLRPC.MESSAGE_FLAG_HAS_VIEWS) != 0 || repliesLayout != null || isPinned) {
+            if (ChatObject.isChannel(currentChat) && !currentChat.megagroup || (currentMessageObject.messageOwner.flags & TLRPC.MESSAGE_FLAG_HAS_VIEWS) != 0 || repliesLayout != null || isPinned || keptDeleted) {
                 additionalX += this.timeWidth - timeLayout.getLineWidth(0);
                 if (reactionsLayoutInBubble.isSmall && !reactionsLayoutInBubble.isEmpty) {
                     additionalX -= reactionsLayoutInBubble.width;
@@ -21978,7 +21987,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 reactionsLayoutInBubble.setScrimProgress(0, false);
                 reactionsLayoutInBubble.draw(canvas, transitionParams.animateChangeProgress, null);
             }
-            if (ChatObject.isChannel(currentChat) && !currentChat.megagroup || (currentMessageObject.messageOwner.flags & TLRPC.MESSAGE_FLAG_HAS_VIEWS) != 0 || (repliesLayout != null || transitionParams.animateReplies) || (isPinned || transitionParams.animatePinned)) {
+            if (ChatObject.isChannel(currentChat) && !currentChat.megagroup || (currentMessageObject.messageOwner.flags & TLRPC.MESSAGE_FLAG_HAS_VIEWS) != 0 || (repliesLayout != null || transitionParams.animateReplies) || (isPinned || transitionParams.animatePinned) || keptDeleted) {
                 additionalX += timeWidth - timeLayout.getLineWidth(0);
                 if (reactionsLayoutInBubble.isSmall && !reactionsLayoutInBubble.isEmpty) {
                     additionalX -= reactionsLayoutInBubble.width;
@@ -22544,7 +22553,34 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 canvas.restore();
             }
             transitionParams.lastTimeXPinned = pinnedX;
+            if (isPinned) {
+                offsetX += Theme.chat_msgInPinnedDrawable.getIntrinsicWidth() + dp(3);
+            }
         }
+        if (keptDeleted) {
+            drawKeptDeletedIcon(canvas, (transitionParams.shouldAnimateTimeX ? this.timeX : timeX) + offsetX, timeY, alpha);
+        }
+    }
+
+    private void drawKeptDeletedIcon(Canvas canvas, float x, float timeY, float alpha) {
+        if (currentMessagesGroup != null && currentMessagesGroup.transitionParams.backgroundChangeBounds) {
+            x += currentMessagesGroup.transitionParams.offsetRight;
+        }
+        if (transitionParams.animateBackgroundBoundsInner) {
+            x += animationOffsetX;
+        }
+        if (keptDeletedIcon == null) {
+            keptDeletedIcon = ContextCompat.getDrawable(getContext(), R.drawable.msg_kept_deleted).mutate();
+        }
+        final int size = dp(KEPT_DELETED_ICON_SIZE);
+        final float top = timeY + (timeLayout != null ? timeLayout.getHeight() : Theme.chat_timePaint.getTextSize()) / 2f - size / 2f;
+        final int color = Theme.multAlpha(Theme.chat_timePaint.getColor(), alpha);
+        if (keptDeletedIconColor != color) {
+            keptDeletedIcon.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+            keptDeletedIconColor = color;
+        }
+        setDrawableBounds(keptDeletedIcon, x, top, size, size);
+        keptDeletedIcon.draw(canvas);
     }
 
     private void drawStatusDrawable(Canvas canvas, boolean drawCheck1, boolean drawCheck2, boolean drawClock, boolean drawError, float alpha, boolean bigRadius, float timeYOffset, float layoutHeight, float progress, boolean moveCheck, boolean drawSelectionBackground) {

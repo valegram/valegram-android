@@ -286,6 +286,7 @@ public class SharedConfig {
     public static boolean chatBubbles = Build.VERSION.SDK_INT >= 30;
     public static boolean raiseToSpeak = false;
     public static boolean raiseToListen = true;
+    public static boolean keepDeletedMessages = true;
     public static boolean nextMediaTap = true;
     public static boolean recordViaSco = false;
     public static boolean adaptableColorInBrowser = true;
@@ -597,6 +598,7 @@ public class SharedConfig {
             mapPreviewType = preferences.getInt("mapPreviewType", 2);
             searchEngineType = preferences.getInt("searchEngineType", 0);
             raiseToListen = preferences.getBoolean("raise_to_listen", true);
+            keepDeletedMessages = preferences.getBoolean("keep_deleted_messages", true);
             raiseToSpeak = preferences.getBoolean("raise_to_speak", false);
             nextMediaTap = preferences.getBoolean("next_media_on_tap", true);
             recordViaSco = preferences.getBoolean("record_via_sco", false);

@@ -52,6 +52,7 @@ import androidx.core.graphics.ColorUtils;
 
 import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.messenger.fork.DeletedArchive;
 import org.telegram.messenger.ringtone.RingtoneDataStore;
 import org.telegram.messenger.utils.tlutils.AmountUtils;
 import org.telegram.messenger.utils.tlutils.TLKeyboardHelper;
@@ -9908,6 +9909,14 @@ public class MessageObject {
             }
         }
 
+    }
+
+    public boolean isKeptDeleted() {
+        return messageOwner != null && !scheduled && !isQuickReply() && DeletedArchive.of(currentAccount).isKept(getDialogId(), messageOwner.id);
+    }
+
+    public boolean isDeletedFromServer() {
+        return isKeptDeleted() && DeletedArchive.of(currentAccount).isDeleted(getDialogId(), messageOwner.id);
     }
 
     public boolean isOut() {

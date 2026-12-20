@@ -201,6 +201,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.messenger.VideoEditedInfo;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.camera.CameraView;
+import org.telegram.messenger.fork.DeletedArchive;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.utils.FBool;
 import org.telegram.messenger.utils.PhotoUtilities;
@@ -2964,6 +2965,7 @@ public class ChatActivity extends BaseFragment implements
             .add(NotificationCenter.didLoadSendAsPeers)
             .add(NotificationCenter.closeChatActivity)
             .add(NotificationCenter.messagesDeleted)
+            .add(NotificationCenter.messagesKeptDeleted)
             .add(NotificationCenter.historyCleared)
             .add(NotificationCenter.messageReceivedByServer)
             .add(NotificationCenter.messageReceivedByAck)
@@ -23839,6 +23841,32 @@ public class ChatActivity extends BaseFragment implements
                 }
                 if (botDraftHeightController != null) {
                     botDraftHeightController.onMessageIdChanged(msgId, newMsgId, obj != null ? obj.getGroupId() : 0);
+                }
+            }
+        } else if (id == NotificationCenter.messagesKeptDeleted) {
+            final long did = (long) args[0];
+            final ArrayList<Integer> kept = (ArrayList<Integer>) args[1];
+            if (did != dialog_id && did != mergeDialogId || chatAdapter == null) {
+                return;
+            }
+            final boolean deleted = !kept.isEmpty() && DeletedArchive.of(currentAccount).isDeleted(did, kept.get(0));
+            if (deleted && did == dialog_id && isThreadChat() && !isTopic && kept.contains((int) threadMessageId)) {
+                if (parentLayout != null && parentLayout.getLastFragment() == this) {
+                    finishFragment();
+                } else {
+                    removeSelfFromStack();
+                }
+                return;
+            }
+            if (deleted && replyingMessageObject != null && replyingMessageObject.getDialogId() == did && kept.contains(replyingMessageObject.getId())) {
+                replyingMessageObject = null;
+                replyingQuote = null;
+                fallbackFieldPanel();
+            }
+            for (int msgId : kept) {
+                MessageObject obj = messagesDict[did == dialog_id ? 0 : 1].get(msgId);
+                if (obj != null) {
+                    chatAdapter.updateRowWithMessageObject(obj, false, false);
                 }
             }
         } else if (id == NotificationCenter.messageReceivedByAck) {

@@ -36,6 +36,7 @@ import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.SQLite.SQLiteDatabase;
 import org.telegram.SQLite.SQLiteException;
 import org.telegram.SQLite.SQLitePreparedStatement;
+import org.telegram.messenger.fork.DeletedArchive;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.utils.EphemeralMessagesHelper;
 import org.telegram.tgnet.NativeByteBuffer;
@@ -406,6 +407,13 @@ public class MessagesStorage extends BaseController {
             }
         }
 
+        if (databaseCreated) {
+            try {
+                DeletedArchive.of(currentAccount).open(database);
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
         AndroidUtilities.runOnUIThread(() -> {
             if (databaseMigrationInProgress) {
                 databaseMigrationInProgress = false;
@@ -448,6 +456,7 @@ public class MessagesStorage extends BaseController {
                 database.executeFast("PRAGMA temp_store = MEMORY").stepThis().dispose();
                 database.executeFast("PRAGMA journal_mode = WAL").stepThis().dispose();
                 database.executeFast("PRAGMA journal_size_limit = 10485760").stepThis().dispose();
+                DeletedArchive.of(currentAccount).save(database);
             } catch (SQLiteException e) {
                 FileLog.e(new Exception(e));
                 restored = false;
@@ -1245,6 +1254,7 @@ public class MessagesStorage extends BaseController {
     }
 
     private void cleanupInternal(boolean deleteFiles) {
+        DeletedArchive.of(currentAccount).reset();
         if (deleteFiles) {
             reset();
         } else {
@@ -2297,7 +2307,7 @@ public class MessagesStorage extends BaseController {
                         }
                         cursor2.dispose();
 
-                        database.executeFast("DELETE FROM messages_v2 WHERE uid = " + did + " AND mid != " + last_mid_i + " AND mid != " + last_mid).stepThis().dispose();
+                        database.executeFast("DELETE FROM messages_v2 WHERE uid = " + did + " AND mid != " + last_mid_i + " AND mid != " + last_mid + " AND mid NOT IN (SELECT mid FROM deleted_messages WHERE uid = " + did + ")").stepThis().dispose();
                         database.executeFast("DELETE FROM messages_holes WHERE uid = " + did).stepThis().dispose();
                         database.executeFast("DELETE FROM bot_keyboard WHERE uid = " + did).stepThis().dispose();
                         database.executeFast("DELETE FROM bot_keyboard_topics WHERE uid = " + did).stepThis().dispose();
@@ -2481,7 +2491,7 @@ public class MessagesStorage extends BaseController {
                 } else {
                     database.executeFast(String.format(Locale.ENGLISH, "DELETE FROM messages_holes_topics WHERE uid = %d AND topic_id = %d", dialogId, topicId)).stepThis().dispose();
                     database.executeFast(String.format(Locale.ENGLISH, "DELETE FROM media_holes_topics WHERE uid = %d AND topic_id = %d", dialogId, topicId)).stepThis().dispose();
-                    database.executeFast(String.format(Locale.ENGLISH, "DELETE FROM messages_topics WHERE uid = %d AND topic_id = %d", dialogId, topicId)).stepThis().dispose();
+                    database.executeFast(String.format(Locale.ENGLISH, "DELETE FROM messages_topics WHERE uid = %d AND topic_id = %d", dialogId, topicId) + DeletedArchive.exceptKept("messages_topics")).stepThis().dispose();
                     database.executeFast(String.format(Locale.ENGLISH, "DELETE FROM media_topics WHERE uid = %d AND topic_id = %d", dialogId, topicId)).stepThis().dispose();
 
                     SQLitePreparedStatement state_holes = database.executeFast("REPLACE INTO messages_holes_topics VALUES(?, ?, ?, ?)");
@@ -5278,10 +5288,10 @@ public class MessagesStorage extends BaseController {
                         cursor2.dispose();
                         cursor2 = null;
 
-                        database.executeFast("DELETE FROM messages_v2 WHERE uid = " + did + " AND mid != " + last_mid_i + " AND mid != " + last_mid).stepThis().dispose();
+                        database.executeFast("DELETE FROM messages_v2 WHERE uid = " + did + " AND mid != " + last_mid_i + " AND mid != " + last_mid + " AND mid NOT IN (SELECT mid FROM deleted_messages WHERE uid = " + did + ")").stepThis().dispose();
                         database.executeFast("DELETE FROM widget_state WHERE uid = " + did + " AND mid != " + last_mid_i + " AND mid != " + last_mid).stepThis().dispose();
                         database.executeFast("DELETE FROM widget_heights WHERE uid = " + did + " AND mid != " + last_mid_i + " AND mid != " + last_mid).stepThis().dispose();
-                        database.executeFast("DELETE FROM messages_topics WHERE uid = " + did + " AND mid != " + last_mid_i + " AND mid != " + last_mid).stepThis().dispose();
+                        database.executeFast("DELETE FROM messages_topics WHERE uid = " + did + " AND mid != " + last_mid_i + " AND mid != " + last_mid + " AND mid NOT IN (SELECT mid FROM deleted_messages WHERE uid = " + did + ")").stepThis().dispose();
                         database.executeFast("DELETE FROM messages_holes WHERE uid = " + did).stepThis().dispose();
                         database.executeFast("DELETE FROM bot_keyboard WHERE uid = " + did).stepThis().dispose();
                         database.executeFast("DELETE FROM bot_keyboard_topics WHERE uid = " + did).stepThis().dispose();
@@ -5307,6 +5317,10 @@ public class MessagesStorage extends BaseController {
                 }
 
                 database.executeFast("UPDATE dialogs SET unread_count = 0, unread_count_i = 0 WHERE did = " + did).stepThis().dispose();
+                if (messagesOnly == 1) {
+                    database.executeFast("UPDATE dialogs SET last_mid = IFNULL((SELECT MAX(mid) FROM messages_v2 WHERE uid = " + did + DeletedArchive.onlyLive("messages_v2") + "), 0) WHERE did = " + did + " AND EXISTS (SELECT 1 FROM deleted_messages WHERE uid = " + did + " AND mid = dialogs.last_mid)").stepThis().dispose();
+                }
+                DeletedArchive.of(currentAccount).forgetChat(database, did);
                 database.executeFast("DELETE FROM messages_v2 WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("DELETE FROM widget_state WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("DELETE FROM widget_heights WHERE uid = " + did).stepThis().dispose();
@@ -5379,6 +5393,7 @@ public class MessagesStorage extends BaseController {
                 int maxPinnedNum = 0;
 
                 ArrayList<Long> dids = new ArrayList<>();
+                ArrayList<Long> keptDialogs = new ArrayList<>();
 
                 int totalPinnedCount = dialogsRes.dialogs.size() - dialogsCount;
                 LongSparseIntArray oldPinnedDialogNums = new LongSparseIntArray();
@@ -5395,6 +5410,9 @@ public class MessagesStorage extends BaseController {
                     long did = cursor.longValue(0);
                     int pinnedNum = cursor.intValue(1);
                     if (!DialogObject.isEncryptedDialog(did)) {
+                        if (DialogObject.isUserDialog(did) && DeletedArchive.of(currentAccount).hasKeptMessages(did)) {
+                            keptDialogs.add(did);
+                        }
                         dids.add(did);
                         if (pinnedNum > 0) {
                             maxPinnedNum = Math.max(pinnedNum, maxPinnedNum);
@@ -5423,8 +5441,11 @@ public class MessagesStorage extends BaseController {
                 database.beginTransaction();
                 database.executeFast("DELETE FROM chat_pinned_count WHERE uid IN " + ids).stepThis().dispose();
                 database.executeFast("DELETE FROM chat_pinned_v2 WHERE uid IN " + ids).stepThis().dispose();
-                database.executeFast("DELETE FROM dialogs WHERE did IN " + ids).stepThis().dispose();
-                database.executeFast("DELETE FROM messages_v2 WHERE uid IN " + ids).stepThis().dispose();
+                database.executeFast("DELETE FROM dialogs WHERE did IN " + ids + " AND did NOT IN (" + TextUtils.join(",", keptDialogs) + ")").stepThis().dispose();
+                database.executeFast("DELETE FROM messages_holes WHERE uid IN " + ids).stepThis().dispose();
+                database.executeFast("REPLACE INTO messages_holes SELECT uid, 0, MAX(mid) FROM messages_v2 WHERE uid IN (" + TextUtils.join(",", keptDialogs) + ") AND mid > 0" + DeletedArchive.onlyLive("messages_v2") + " GROUP BY uid").stepThis().dispose();
+                database.executeFast("DELETE FROM messages_v2 WHERE uid IN " + ids + DeletedArchive.exceptKept("messages_v2")).stepThis().dispose();
+                database.executeFast("UPDATE dialogs SET last_mid = IFNULL((SELECT MAX(mid) FROM messages_v2 WHERE uid = dialogs.did), 0) WHERE did IN (" + TextUtils.join(",", keptDialogs) + ")").stepThis().dispose();
                 database.executeFast("DELETE FROM polls_v2 WHERE 1").stepThis().dispose();
                 database.executeFast("DELETE FROM widget_state WHERE uid IN " + ids).stepThis().dispose();
                 database.executeFast("DELETE FROM widget_heights WHERE uid IN " + ids).stepThis().dispose();
@@ -5535,8 +5556,16 @@ public class MessagesStorage extends BaseController {
         });
     }
 
-    public void emptyMessagesMedia(long dialogId, ArrayList<Integer> mids) {
+    public void emptyMessagesMedia(long dialogId, ArrayList<Integer> allMids) {
         storageQueue.postRunnable(() -> {
+            final ArrayList<Integer> kept = keepDeletedMessages(dialogId, allMids, DialogObject.isEncryptedDialog(dialogId) ? 0 : DeletedArchive.MEDIA_ONLY, false).get(dialogId);
+            final ArrayList<Integer> mids = DeletedArchive.remaining(allMids, kept);
+            if (kept != null) {
+                AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.messagesKeptDeleted, dialogId, kept));
+                if (mids.isEmpty()) {
+                    return;
+                }
+            }
             SQLiteCursor cursor = null;
             SQLitePreparedStatement state = null;
             SQLitePreparedStatement state_saved = null;
@@ -12372,7 +12401,7 @@ public class MessagesStorage extends BaseController {
 
                 database.executeFast("DELETE FROM chat_pinned_count WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("DELETE FROM chat_pinned_v2 WHERE uid = " + did).stepThis().dispose();
-                database.executeFast("DELETE FROM messages_v2 WHERE uid = " + did).stepThis().dispose();
+                database.executeFast("DELETE FROM messages_v2 WHERE uid = " + did + DeletedArchive.exceptKept("messages_v2")).stepThis().dispose();
                 database.executeFast("DELETE FROM bot_keyboard WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("DELETE FROM bot_keyboard_topics WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("UPDATE media_counts_v2 SET old = 1 WHERE uid = " + did).stepThis().dispose();
@@ -12384,7 +12413,7 @@ public class MessagesStorage extends BaseController {
                 database.executeFast("DELETE FROM media_topics WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("DELETE FROM media_holes_topics WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("UPDATE media_counts_topics SET old = 1 WHERE uid = " + did).stepThis().dispose();
-                database.executeFast("DELETE FROM messages_topics WHERE uid = " + did).stepThis().dispose();
+                database.executeFast("DELETE FROM messages_topics WHERE uid = " + did + DeletedArchive.exceptKept("messages_topics")).stepThis().dispose();
                 database.executeFast("DELETE FROM messages_holes_topics WHERE uid = " + did).stepThis().dispose();
 
                 getMediaDataController().clearBotKeyboard(did);
@@ -13526,7 +13555,7 @@ public class MessagesStorage extends BaseController {
                 int downloadMediaMask = 0;
                 for (int a = 0; a < messages.size(); a++) {
                     TLRPC.Message message = messages.get(a);
-                    if (message == null) {
+                    if (message == null || keepsOwnCopy(MessageObject.getDialogId(message), message.id)) {
                         continue;
                     }
                     fixUnsupportedMedia(message);
@@ -15836,6 +15865,7 @@ public class MessagesStorage extends BaseController {
                         cursor.dispose();
                         cursor = null;
                     }
+                    DeletedArchive.of(currentAccount).forget(database, did, mids);
                     database.executeFast(String.format(Locale.US, "DELETE FROM messages_v2 WHERE mid IN(%s) AND uid = %d", ids, did)).stepThis().dispose();
                     database.executeFast(String.format(Locale.US, "DELETE FROM messages_topics WHERE mid IN(%s) AND uid = %d", ids, did)).stepThis().dispose();
                     database.executeFast(String.format(Locale.US, "DELETE FROM polls_v2 WHERE mid IN(%s) AND uid = %d", ids, did)).stepThis().dispose();
@@ -16262,6 +16292,154 @@ public class MessagesStorage extends BaseController {
 
     public void updateDialogsWithDeletedMessages(long dialogId, long channelId, ArrayList<Integer> messages, ArrayList<Long> additionalDialogsToUpdate) {
         executeInStorageQueue(() -> updateDialogsWithDeletedMessagesInternal(dialogId, channelId, messages, additionalDialogsToUpdate));
+    }
+
+    private void unpinKeptMessages(long did, String idsStr) throws SQLiteException {
+        if (DialogObject.isChatDialog(did)) {
+            database.executeFast(String.format(Locale.US, "UPDATE chat_settings_v2 SET pinned = 0 WHERE uid = %d AND pinned IN (%s)", -did, idsStr)).stepThis().dispose();
+        } else {
+            database.executeFast(String.format(Locale.US, "UPDATE user_settings SET pinned = 0 WHERE uid = %d AND pinned IN (%s)", did, idsStr)).stepThis().dispose();
+        }
+        database.executeFast(String.format(Locale.US, "DELETE FROM chat_pinned_v2 WHERE uid = %d AND mid IN(%s)", did, idsStr)).stepThis().dispose();
+        SQLiteCursor cursor = database.queryFinalized("SELECT changes()");
+        final int unpinned = cursor.next() ? cursor.intValue(0) : 0;
+        cursor.dispose();
+        if (unpinned > 0) {
+            database.executeFast(String.format(Locale.US, "UPDATE chat_pinned_count SET count = MAX(0, count - %d) WHERE uid = %d", unpinned, did)).stepThis().dispose();
+        }
+    }
+
+    /** The server only has a placeholder for expired media, which must not replace the kept copy. */
+    private boolean keepsOwnCopy(long dialogId, int messageId) {
+        return DeletedArchive.of(currentAccount).isMediaOnly(dialogId, messageId);
+    }
+
+    private boolean isWorthKeeping(TLRPC.Message message) {
+        if (message == null || message.id == 0 || message instanceof TLRPC.TL_messageService || message instanceof TLRPC.TL_messageEmpty) {
+            return false;
+        }
+        long fromId = MessageObject.getFromChatId(message);
+        return fromId <= 0 || !UserObject.isBot(getMessagesController().getUser(fromId));
+    }
+
+    public LongSparseArray<ArrayList<Integer>> keepDeletedMessages(long dialogId, ArrayList<Integer> messages) {
+        return keepDeletedMessages(dialogId, messages, 0, false);
+    }
+
+    private LongSparseArray<ArrayList<Integer>> keepDeletedMessages(long dialogId, ArrayList<Integer> messages, int kind, boolean withOwn) {
+        LongSparseArray<ArrayList<Integer>> keptByDialog = new LongSparseArray<>();
+        HashSet<Long> boxDialogs = new HashSet<>();
+        if (messages.isEmpty() || !DeletedArchive.enabled()) {
+            return keptByDialog;
+        }
+        SQLiteCursor cursor = null;
+        try {
+            final long currentUser = getUserConfig().getClientUserId();
+            final String where = dialogId != 0 ? "uid = " + dialogId : "is_channel = 0";
+            cursor = database.queryFinalized(String.format(Locale.US, "SELECT uid, data, is_channel, mid, out FROM messages_v2 WHERE mid IN(%s) AND %s", TextUtils.join(",", messages), where));
+            while (cursor.next()) {
+                final long did = cursor.longValue(0);
+                final int mid = cursor.intValue(3);
+                boolean keepAll = false;
+                if (!keepAll && !withOwn && cursor.intValue(4) != 0) {
+                    continue;
+                }
+                NativeByteBuffer data = did == currentUser ? null : cursor.byteBufferValue(1);
+                if (data == null) {
+                    continue;
+                }
+                TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                data.reuse();
+                if (message == null || !keepAll && !isWorthKeeping(message)) {
+                    continue;
+                }
+                ArrayList<Integer> kept = keptByDialog.get(did);
+                if (kept == null) {
+                    keptByDialog.put(did, kept = new ArrayList<>());
+                }
+                if (cursor.intValue(2) == 0 && !DialogObject.isEncryptedDialog(did)) {
+                    boxDialogs.add(did);
+                }
+                kept.add(mid);
+            }
+            cursor.dispose();
+            cursor = null;
+            if (keptByDialog.size() == 0) {
+                return keptByDialog;
+            }
+
+            final DeletedArchive archive = DeletedArchive.of(currentAccount);
+            database.beginTransaction();
+            try {
+                for (int a = 0; a < keptByDialog.size(); a++) {
+                    final long did = keptByDialog.keyAt(a);
+                    final ArrayList<Integer> kept = keptByDialog.valueAt(a);
+                    if (kind != DeletedArchive.MEDIA_ONLY) {
+                        unpinKeptMessages(did, TextUtils.join(",", kept));
+                    }
+                    archive.keep(database, did, boxDialogs.contains(did), kind, kept);
+                }
+            } finally {
+                database.commitTransaction();
+            }
+        } catch (Exception e) {
+            checkSQLException(e);
+        } finally {
+            if (cursor != null) {
+                cursor.dispose();
+            }
+        }
+        return keptByDialog;
+    }
+
+    public ArrayList<Integer> keepPushedMessages(long dialogId, boolean box, ArrayList<Integer> messages) {
+        ArrayList<Integer> kept = new ArrayList<>();
+        if (messages.isEmpty() || !DeletedArchive.enabled()) {
+            return kept;
+        }
+        SQLiteCursor cursor = null;
+        try {
+            ArrayList<TLRPC.Message> pushed = new ArrayList<>();
+            cursor = database.queryFinalized(String.format(Locale.US, "SELECT data, mid, date, uid, flags FROM unread_push_messages WHERE uid = %d AND mid IN(%s) AND is_reaction = 0 AND NOT EXISTS (SELECT 1 FROM messages_v2 WHERE messages_v2.uid = unread_push_messages.uid AND messages_v2.mid = unread_push_messages.mid)", dialogId, TextUtils.join(",", messages)));
+            while (cursor.next()) {
+                NativeByteBuffer data = cursor.byteBufferValue(0);
+                if (data == null) {
+                    continue;
+                }
+                TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                data.reuse();
+                if (message == null || message.action != null || TextUtils.isEmpty(message.message)) {
+                    continue;
+                }
+                message.id = cursor.intValue(1);
+                if (message.id <= 0) {
+                    continue;
+                }
+                message.date = cursor.intValue(2);
+                message.dialog_id = cursor.longValue(3);
+                message.out = false;
+                MessageObject.setUnreadFlags(message, 0);
+                message.post = (cursor.intValue(4) & 2) != 0;
+                if (MessageObject.getFromChatId(message) == 0) {
+                    message.from_id = message.peer_id;
+                }
+                pushed.add(message);
+                kept.add(message.id);
+            }
+            cursor.dispose();
+            cursor = null;
+            if (!pushed.isEmpty()) {
+                putMessagesInternal(pushed, true, true, 0, false, 0, 0);
+                DeletedArchive.of(currentAccount).keep(database, dialogId, box, 0, kept);
+            }
+        } catch (Exception e) {
+            checkSQLException(e);
+        } finally {
+            if (cursor != null) {
+                cursor.dispose();
+            }
+        }
+        return kept;
     }
 
     public ArrayList<Long> markMessagesAsDeleted(long dialogId, ArrayList<Integer> messages, boolean useQueue, boolean deleteFiles, int mode, int topicId) {
@@ -17223,6 +17401,9 @@ public class MessagesStorage extends BaseController {
 
                         if (channelId == 0) {
                             channelId = message.peer_id.channel_id;
+                        }
+                        if (keepsOwnCopy(dialogId, message.id)) {
+                            continue;
                         }
 
                         if (load_type == -2) {
@@ -18583,6 +18764,7 @@ public class MessagesStorage extends BaseController {
                     TLRPC.Message message = new_dialogMessage.get(dialog.id);
                     if (message != null) {
                         messageDate = Math.max(message.date, messageDate);
+                        final boolean ownCopy = keepsOwnCopy(dialog.id, message.id);
 
                         if (isValidKeyboardToSave(message)) {
                             TopicKey topicKey = TopicKey.of(dialog.id, MessageObject.getTopicId(currentAccount, message, getForumTypeFlags(dialog.id)));
@@ -18637,9 +18819,11 @@ public class MessagesStorage extends BaseController {
                         } else {
                             state_messages.bindInteger(17, 0);
                         }
-                        state_messages.step();
+                        if (!ownCopy) {
+                            state_messages.step();
+                        }
 
-                        if (MediaDataController.canAddMessageToMedia(message)) {
+                        if (!ownCopy && MediaDataController.canAddMessageToMedia(message)) {
                             state_media.requery();
                             state_media.bindInteger(1, message.id);
                             state_media.bindLong(2, dialog.id);
@@ -19166,7 +19350,7 @@ public class MessagesStorage extends BaseController {
             SQLiteCursor cursor = null;
             int[] max = new int[1];
             try {
-                cursor = database.queryFinalized("SELECT MAX(mid) FROM messages_v2 WHERE uid = " + dialog_id);
+                cursor = database.queryFinalized("SELECT MAX(mid) FROM messages_v2 WHERE uid = " + dialog_id + DeletedArchive.onlyLive("messages_v2"));
                 if (cursor.next()) {
                     max[0] = cursor.intValue(0);
                 }

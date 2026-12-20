@@ -8,6 +8,7 @@
 
 package org.telegram.messenger;
 
+import org.telegram.messenger.fork.DeletedArchive;
 import org.telegram.messenger.simbinding.SimBindController;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
@@ -6405,8 +6406,7 @@ public class MessagesController extends BaseController implements NotificationCe
             AndroidUtilities.runOnUIThread(() -> {
                 if (task != null) {
                     for (int a = 0, N = task.size(); a < N; a++) {
-                        ArrayList<Integer> mids = task.valueAt(a);
-                        deleteMessages(mids, null, null, task.keyAt(a), 0, true, 0, !mids.isEmpty() && mids.get(0) > 0);
+                        expireMessages(task.keyAt(a), task.valueAt(a));
                     }
                 }
                 if (taskMedia != null) {
@@ -6438,6 +6438,21 @@ public class MessagesController extends BaseController implements NotificationCe
             return true;
         }
         return false;
+    }
+
+    private void expireMessages(long dialogId, ArrayList<Integer> mids) {
+        getMessagesStorage().getStorageQueue().postRunnable(() -> {
+            ArrayList<Integer> kept = getMessagesStorage().keepDeletedMessages(dialogId, mids).get(dialogId);
+            ArrayList<Integer> rest = DeletedArchive.remaining(mids, kept);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (kept != null) {
+                    getNotificationCenter().postNotificationName(NotificationCenter.messagesKeptDeleted, dialogId, kept);
+                }
+                if (!rest.isEmpty()) {
+                    deleteMessages(rest, null, null, dialogId, 0, true, 0, rest.get(0) > 0);
+                }
+            });
+        });
     }
 
     public void processLoadedDeleteTask(int taskTime, LongSparseArray<ArrayList<Integer>> task, LongSparseArray<ArrayList<Integer>> taskMedia) {
@@ -7442,6 +7457,8 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         ArrayList<Integer> toSend = null;
         long channelId;
+        final DeletedArchive archive = DeletedArchive.of(currentAccount);
+        boolean keptOnly = taskId == 0;
         if (taskId == 0) {
             if (dialogId != 0 && DialogObject.isChatDialog(dialogId)) {
                 TLRPC.Chat chat = getChat(-dialogId);
@@ -7453,7 +7470,9 @@ public class MessagesController extends BaseController implements NotificationCe
                 toSend = new ArrayList<>();
                 for (int a = 0, N = messages.size(); a < N; a++) {
                     Integer mid = messages.get(a);
-                    if (mid > 0) {
+                    final boolean kept = !scheduled && !quickReplies && !welcomeMessages && archive.isDeleted(dialogId, mid);
+                    keptOnly &= kept;
+                    if (mid > 0 && !kept) {
                         toSend.add(mid);
                     }
                 }
@@ -7490,7 +7509,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 channelId = 0;
             }
         }
-        if (cacheOnly) {
+        if (cacheOnly || keptOnly) {
             return;
         }
 
@@ -8221,6 +8240,10 @@ public class MessagesController extends BaseController implements NotificationCe
             }
             getMessagesStorage().deleteDialog(did, onlyHistory);
             TLRPC.Dialog dialog = dialogs_dict.get(did);
+            if (first == 2) {
+                leaveDeletedMessages(did, dialog, max_id);
+            }
+            getMessagesStorage().deleteDialog(did, onlyHistory);
             if (onlyHistory == 0 || onlyHistory == 3) {
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogDeleted, did, 0);
                 getNotificationsController().deleteNotificationChannel(did, 0);
@@ -8287,7 +8310,7 @@ public class MessagesController extends BaseController implements NotificationCe
                             dialogMessagesByRandomIds.remove(object.messageOwner.random_id);
                         }
                     }
-                    if (onlyHistory == 1 && !DialogObject.isEncryptedDialog(did) && lastMessageId > 0) {
+                    if (onlyHistory == 1 && !DialogObject.isEncryptedDialog(did) && lastMessageId > 0 && dialog.top_message > 0) {
                         TLRPC.TL_messageService message = new TLRPC.TL_messageService();
                         message.id = dialog.top_message;
                         message.out = getUserConfig().getClientUserId() == did;
@@ -15780,35 +15803,90 @@ public class MessagesController extends BaseController implements NotificationCe
 
     protected void deleteMessagesByPush(long dialogId, ArrayList<Integer> ids, long channelId) {
         getMessagesStorage().getStorageQueue().postRunnable(() -> {
+            LongSparseArray<ArrayList<Integer>> kept = getMessagesStorage().keepDeletedMessages(dialogId, ids);
+            ArrayList<Integer> pushed = getMessagesStorage().keepPushedMessages(dialogId, channelId == 0, ids);
+            if (!pushed.isEmpty()) {
+                ArrayList<Integer> keptInDialog = kept.get(dialogId);
+                if (keptInDialog == null) {
+                    kept.put(dialogId, pushed);
+                } else {
+                    keptInDialog.addAll(pushed);
+                }
+            }
+            getMessagesStorage().deletePushMessages(dialogId, ids);
+            removeDeletedMessages(dialogId, channelId, ids, kept);
+        });
+    }
+
+    /** Moves the top message and the read position off deleted messages, as the official client does when they go. */
+    private void leaveDeletedMessages(long dialogId, TLRPC.Dialog dialog, int newestLiveId) {
+        final DeletedArchive archive = DeletedArchive.of(currentAccount);
+        if (dialog != null && archive.isDeleted(dialogId, dialog.top_message)) {
+            dialog.top_message = newestLiveId;
+        }
+        if (dialog != null && archive.isDeleted(dialogId, dialog.read_inbox_max_id)) {
+            dialog.read_inbox_max_id = newestLiveId;
+        }
+        Integer readId = dialogs_read_inbox_max.get(dialogId);
+        if (readId != null && archive.isDeleted(dialogId, readId)) {
+            dialogs_read_inbox_max.put(dialogId, newestLiveId);
+        }
+    }
+
+    private void processDeletedByServer(long key, ArrayList<Integer> ids) {
+        getMessagesStorage().getStorageQueue().postRunnable(() -> {
+            LongSparseArray<ArrayList<Integer>> kept = getMessagesStorage().keepDeletedMessages(key, ids);
             AndroidUtilities.runOnUIThread(() -> {
-                getNotificationCenter().postNotificationName(NotificationCenter.messagesDeleted, ids, channelId, false);
-                if (channelId == 0) {
-                    for (int b = 0, size2 = ids.size(); b < size2; b++) {
-                        Integer id = ids.get(b);
-                        MessageObject obj = dialogMessagesByIds.get(id);
-                        if (obj != null) {
+                LongSparseArray<ArrayList<Integer>> deleted = new LongSparseArray<>();
+                deleted.put(key, ids);
+                getNotificationsController().removeDeletedMessagesFromNotifications(deleted, false);
+            });
+            removeDeletedMessages(key, -key, ids, kept);
+        });
+    }
+
+    private void removeDeletedMessages(long dialogId, long channelId, ArrayList<Integer> ids, LongSparseArray<ArrayList<Integer>> kept) {
+        HashSet<Integer> keptIds = new HashSet<>();
+        for (int a = 0; a < kept.size(); a++) {
+            keptIds.addAll(kept.valueAt(a));
+        }
+        ArrayList<Integer> removed = new ArrayList<>();
+        for (int id : ids) {
+            if (!keptIds.contains(id)) {
+                removed.add(id);
+            }
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            for (int a = 0; a < kept.size(); a++) {
+                getNotificationCenter().postNotificationName(NotificationCenter.messagesKeptDeleted, kept.keyAt(a), kept.valueAt(a));
+            }
+            if (removed.isEmpty()) {
+                return;
+            }
+            getNotificationCenter().postNotificationName(NotificationCenter.messagesDeleted, removed, channelId, false);
+            if (channelId == 0) {
+                for (int b = 0, size = removed.size(); b < size; b++) {
+                    MessageObject obj = dialogMessagesByIds.get(removed.get(b));
+                    if (obj != null) {
+                        obj.deleted = true;
+                    }
+                }
+            } else {
+                ArrayList<MessageObject> objs = dialogMessage.get(-channelId);
+                if (objs != null) {
+                    for (int i = 0; i < objs.size(); ++i) {
+                        MessageObject obj = objs.get(i);
+                        if (obj != null && !keptIds.contains(obj.getId()) && ids.contains(obj.getId())) {
                             obj.deleted = true;
                         }
                     }
-                } else {
-                    ArrayList<MessageObject> objs = dialogMessage.get(-channelId);
-                    if (objs != null) {
-                        for (int i = 0; i < objs.size(); ++i) {
-                            MessageObject obj = objs.get(i);
-                            for (int b = 0, size2 = ids.size(); b < size2; b++) {
-                                if (obj.getId() == ids.get(b)) {
-                                    obj.deleted = true;
-                                    break;
-                                }
-                            }
-                        }
-                    }
                 }
-            });
-            getMessagesStorage().deletePushMessages(dialogId, ids);
-            ArrayList<Long> dialogIds = getMessagesStorage().markMessagesAsDeleted(dialogId, ids, false, true, 0, 0);
-            getMessagesStorage().updateDialogsWithDeletedMessages(dialogId, channelId, ids, dialogIds);
+            }
         });
+        if (!removed.isEmpty()) {
+            ArrayList<Long> dialogIds = getMessagesStorage().markMessagesAsDeleted(dialogId, removed, false, true, 0, 0);
+            getMessagesStorage().updateDialogsWithDeletedMessages(dialogId, channelId, removed, dialogIds);
+        }
     }
 
     public void checkChatInviter(long chatId, boolean _createMessage) {
@@ -19294,7 +19372,6 @@ public class MessagesController extends BaseController implements NotificationCe
         LongSparseIntArray markAsReadMessagesOutboxFinal = markAsReadMessagesOutbox;
         LongSparseArray<ArrayList<Integer>> markContentAsReadMessagesFinal = markContentAsReadMessages;
         SparseIntArray markAsReadEncryptedFinal = markAsReadEncrypted;
-        LongSparseArray<ArrayList<Integer>> deletedMessagesFinal = deletedMessages;
         LongSparseArray<ArrayList<Integer>> deletedQuickRepliesMessagesFinal = deletedQuickReplyMessages;
         LongSparseArray<ArrayList<Integer>> scheduledDeletedMessagesFinal = scheduledDeletedMessages;
         LongSparseArray<ArrayList<Integer>> scheduledDeletedMessagesSentFinal = scheduledDeletedMessagesSent;
@@ -19381,44 +19458,6 @@ public class MessagesController extends BaseController implements NotificationCe
                     getNotificationCenter().postNotificationName(NotificationCenter.messagesReadContent, key, value);
                 }
             }
-            if (deletedMessagesFinal != null) {
-                for (int a = 0, size = deletedMessagesFinal.size(); a < size; a++) {
-                    long dialogId = deletedMessagesFinal.keyAt(a);
-                    ArrayList<Integer> arrayList = deletedMessagesFinal.valueAt(a);
-                    if (arrayList == null) {
-                        continue;
-                    }
-                    getNotificationCenter().postNotificationName(NotificationCenter.messagesDeleted, arrayList, -dialogId, false);
-                    if (dialogId == 0) {
-                        for (int b = 0, size2 = arrayList.size(); b < size2; b++) {
-                            Integer id = arrayList.get(b);
-                            MessageObject obj = dialogMessagesByIds.get(id);
-                            if (obj != null) {
-                                if (BuildVars.LOGS_ENABLED) {
-                                    FileLog.d("mark messages " + obj.getId() + " deleted");
-                                }
-                                obj.deleted = true;
-                            }
-                        }
-                    } else {
-                        ArrayList<MessageObject> objs = dialogMessage.get(dialogId);
-                        if (objs != null) {
-                            for (int i = 0; i < objs.size(); ++i) {
-                                MessageObject obj = objs.get(i);
-                                if (obj != null) {
-                                    for (int b = 0, size2 = arrayList.size(); b < size2; b++) {
-                                        if (obj.getId() == arrayList.get(b)) {
-                                            obj.deleted = true;
-                                            break;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                getNotificationsController().removeDeletedMessagesFromNotifications(deletedMessagesFinal, false);
-            }
             if (deletedQuickRepliesMessagesFinal != null) {
                 for (int a = 0, size = deletedQuickRepliesMessagesFinal.size(); a < size; a++) {
                     long topicId = deletedQuickRepliesMessagesFinal.keyAt(a);
@@ -19503,12 +19542,7 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         if (deletedMessages != null) {
             for (int a = 0, size = deletedMessages.size(); a < size; a++) {
-                long key = deletedMessages.keyAt(a);
-                ArrayList<Integer> arrayList = deletedMessages.valueAt(a);
-                getMessagesStorage().getStorageQueue().postRunnable(() -> {
-                    ArrayList<Long> dialogIds = getMessagesStorage().markMessagesAsDeleted(key, arrayList, false, true, 0, 0);
-                    getMessagesStorage().updateDialogsWithDeletedMessages(key, -key, arrayList, dialogIds);
-                });
+                processDeletedByServer(deletedMessages.keyAt(a), deletedMessages.valueAt(a));
             }
         }
         if (deletedQuickReplyMessages != null) {
