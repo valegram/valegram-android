@@ -52,6 +52,7 @@ import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.SQLite.SQLiteDatabase;
 import org.telegram.SQLite.SQLiteException;
 import org.telegram.SQLite.SQLitePreparedStatement;
+import org.telegram.messenger.fork.DeletedArchive;
 import org.telegram.messenger.ringtone.RingtoneDataStore;
 import org.telegram.messenger.ringtone.RingtoneUploader;
 import org.telegram.messenger.utils.EphemeralMessagesHelper;
@@ -4256,7 +4257,8 @@ public class MediaDataController extends BaseController {
                     }
                 }
                 cursor.dispose();
-                if (DialogObject.isEncryptedDialog(dialogId)) {
+                final boolean lostChat = !DialogObject.isEncryptedDialog(dialogId) && DeletedArchive.of(currentAccount).isChatGone(dialogId);
+                if (DialogObject.isEncryptedDialog(dialogId) || lostChat) {
                     for (int a = 0; a < counts.length; a++) {
                         if (counts[a] == -1) {
                             cursor = getMessagesStorage().getDatabase().queryFinalized(String.format(Locale.US, "SELECT COUNT(mid) FROM media_v4 WHERE uid = %d AND type = %d LIMIT 1", dialogId, a));
@@ -4266,6 +4268,9 @@ public class MediaDataController extends BaseController {
                                 counts[a] = 0;
                             }
                             cursor.dispose();
+                            if (lostChat) {
+                                continue;
+                            }
                             putMediaCountDatabase(dialogId, topicId, a, counts[a]);
                         }
                     }
@@ -4636,9 +4641,10 @@ public class MediaDataController extends BaseController {
                     SQLiteDatabase database = getMessagesStorage().getDatabase();
                     boolean isEnd = false;
                     boolean reverseMessages = false;
+                    final boolean lostChat = !DialogObject.isEncryptedDialog(uid) && DeletedArchive.of(currentAccount).isChatGone(uid);
 
                     if (!DialogObject.isEncryptedDialog(uid)) {
-                        if (min_id == 0) {
+                        if (min_id == 0 && !lostChat) {
                             if (topicId != 0) {
                                 cursor = database.queryFinalized(String.format(Locale.US, "SELECT start FROM media_holes_topics WHERE uid = %d AND topic_id = %d AND type = %d AND start IN (0, 1)", uid, topicId, type));
                             } else {
@@ -4702,8 +4708,8 @@ public class MediaDataController extends BaseController {
                                 cursor = database.queryFinalized(String.format(Locale.US, "SELECT start, end FROM media_holes_v2 WHERE uid = %d AND type = %d AND start <= %d ORDER BY end DESC LIMIT 1", uid, type, max_id));
                             }
                             if (cursor.next()) {
-                                startHole = cursor.intValue(0);
-                                holeMessageId = cursor.intValue(1);
+                                startHole = lostChat ? 0 : cursor.intValue(0);
+                                holeMessageId = lostChat ? 0 : cursor.intValue(1);
                             }
                             cursor.dispose();
 
@@ -4730,8 +4736,8 @@ public class MediaDataController extends BaseController {
                                 cursor = database.queryFinalized(String.format(Locale.US, "SELECT start, end FROM media_holes_v2 WHERE uid = %d AND type = %d AND end >= %d ORDER BY end ASC LIMIT 1", uid, type, min_id));
                             }
                             if (cursor.next()) {
-                                startHole = cursor.intValue(0);
-                                holeMessageId = cursor.intValue(1);
+                                startHole = lostChat ? 0 : cursor.intValue(0);
+                                holeMessageId = lostChat ? 0 : cursor.intValue(1);
                             }
                             cursor.dispose();
                             reverseMessages = true;
@@ -4757,7 +4763,7 @@ public class MediaDataController extends BaseController {
                                 cursor = database.queryFinalized(String.format(Locale.US, "SELECT max(end) FROM media_holes_v2 WHERE uid = %d AND type = %d", uid, type));
                             }
                             if (cursor.next()) {
-                                holeMessageId = cursor.intValue(0);
+                                holeMessageId = lostChat ? 0 : cursor.intValue(0);
                             }
                             cursor.dispose();
                             if (topicId != 0) {
@@ -4796,6 +4802,7 @@ public class MediaDataController extends BaseController {
                     }
 
 
+                    isEnd |= lostChat;
                     HashSet<Long> groupsToLoad = tag != null ? new HashSet<>() : null;
                     while (cursor.next()) {
                         NativeByteBuffer data = cursor.byteBufferValue(0);
@@ -4887,6 +4894,9 @@ public class MediaDataController extends BaseController {
     }
 
     private void putMediaDatabase(long uid, long topicId, int type, ArrayList<TLRPC.Message> messages, int max_id, int min_id, boolean topReached) {
+        if (!DialogObject.isEncryptedDialog(uid) && DeletedArchive.of(currentAccount).isChatGone(uid)) {
+            return;
+        }
         getMessagesStorage().getStorageQueue().postRunnable(() -> {
             try {
                 if (min_id == 0 && (messages.isEmpty() || topReached)) {

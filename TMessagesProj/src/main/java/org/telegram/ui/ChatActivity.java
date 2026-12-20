@@ -926,6 +926,7 @@ public class ChatActivity extends BaseFragment implements
     private int[] minDate = new int[2];
     private boolean[] endReached = new boolean[2];
     private boolean[] cacheEndReached = new boolean[2];
+    private int keptHistoryTries;
     private boolean[] forwardEndReached = new boolean[]{true, true};
     private boolean hideForwardEndReached;
     private boolean loading = true;
@@ -16504,6 +16505,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void clearChatData(boolean full) {
+        keptHistoryTries = 0;
         releaseNewsAnchor();
         if (newsPreviewShown) {
             newsPreviewShown = false;
@@ -22776,6 +22778,9 @@ public class ChatActivity extends BaseFragment implements
             }
             loadingForward = false;
         } else {
+            if (newRowsCount > 0) {
+                keptHistoryTries = 0;
+            }
             if (messArr.size() < count && load_type != 3 && load_type != 4) {
                 if (isCache) {
                     if (currentEncryptedChat != null || loadIndex == 1 && mergeDialogId != 0 && isEnd) {
@@ -22784,6 +22789,9 @@ public class ChatActivity extends BaseFragment implements
                     if (load_type != 2) {
                         cacheEndReached[loadIndex] = true;
                     }
+                } else if (load_type == 0 && chatMode == MODE_DEFAULT && threadMessageId == 0 && keptHistoryTries < 2 && DeletedArchive.of(currentAccount).hasLostBefore(did, maxMessageId[loadIndex])) {
+                    keptHistoryTries++;
+                    cacheEndReached[loadIndex] = false;
                 } else if (load_type != 2 || messArr.size() == 0 && messages.isEmpty()) {
                     endReached[loadIndex] = true;
                 }
@@ -24074,6 +24082,14 @@ public class ChatActivity extends BaseFragment implements
             long chatId = (Long) args[0];
             if (currentChat != null && currentChat.id == chatId) {
                 int reason = (Integer) args[1];
+                if (DeletedArchive.of(currentAccount).isChatGone(-chatId)) {
+                    loading = false;
+                    showProgressView(false);
+                    if (chatAdapter != null) {
+                        chatAdapter.notifyDataSetChanged(false);
+                    }
+                    return;
+                }
                 if (getParentActivity() == null || closeChatDialog != null) {
                     return;
                 }
@@ -26531,6 +26547,13 @@ public class ChatActivity extends BaseFragment implements
                     }
                     showMentionDownButton(true, true);
                 }
+            }
+            if (chatMode == MODE_DEFAULT && DeletedArchive.of(currentAccount).hasLostMessages(dialog_id)) {
+                clearChatData(true);
+                historyPreloaded = false;
+                firstMessagesLoaded = false;
+                firstLoadMessages();
+                return;
             }
             checkScrollForLoad(false);
             return;
@@ -29121,7 +29144,11 @@ public class ChatActivity extends BaseFragment implements
     @Override
     protected void onDialogDismiss(Dialog dialog) {
         if (closeChatDialog != null && dialog == closeChatDialog) {
-            getMessagesController().deleteDialog(dialog_id, 0);
+            if (DeletedArchive.of(currentAccount).isChatGone(dialog_id)) {
+                closeChatDialog = null;
+                return;
+            }
+            getMessagesController().deleteUnavailableChat(dialog_id);
             if (parentLayout != null && !parentLayout.getFragmentStack().isEmpty() && parentLayout.getFragmentStack().get(parentLayout.getFragmentStack().size() - 1) != this) {
                 BaseFragment fragment = parentLayout.getFragmentStack().get(parentLayout.getFragmentStack().size() - 1);
                 removeSelfFromStack();
