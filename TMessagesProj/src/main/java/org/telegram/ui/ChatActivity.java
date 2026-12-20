@@ -370,6 +370,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -1312,6 +1313,13 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_SEND_MONEY = 117;
     public final static int OPTION_STOP_LIVE_LOCATION = 118;
     public final static int OPTION_GIFT_ONCHAIN_OFFER_DECLINE = 119;
+
+    private static final Set<Integer> OPTIONS_NEEDING_SERVER = new HashSet<>(Arrays.asList(
+            OPTION_FORWARD, OPTION_REPLY, OPTION_EDIT, OPTION_PIN, OPTION_UNPIN, OPTION_REPORT_CHAT, OPTION_UNVOTE,
+            OPTION_STOP_POLL_OR_QUIZ, OPTION_VIEW_REPLIES_OR_THREAD, OPTION_STATISTICS, OPTION_VIEW_STATISTICS,
+            OPTION_TRANSLATE, OPTION_TRANSCRIBE, OPTION_FACT_CHECK, OPTION_EDIT_PRICE, OPTION_EDIT_TODO,
+            OPTION_ADD_TO_TODO, OPTION_COPY_LINK, OPTION_VIEW_IN_TOPIC, OPTION_SEND_MONEY, OPTION_GIFT
+    ));
 
     private final static int[] allowedNotificationsDuringChatListAnimations = new int[]{
             NotificationCenter.messagesRead,
@@ -15687,11 +15695,14 @@ public class ChatActivity extends BaseFragment implements
     }
 
     public void showFieldPanelForReply(MessageObject messageObjectToReply) {
-        showFieldPanel(true, messageObjectToReply, null, null, null, true, 0, null, false, 0, true);
+        showFieldPanelForReplyQuote(messageObjectToReply, null);
     }
 
     private Runnable onHideFieldPanelRunnable;
     public void showFieldPanelForReplyQuote(MessageObject messageObjectToReply, ReplyQuote quote) {
+        if (messageObjectToReply != null && messageObjectToReply.isKeptDeleted()) {
+            return;
+        }
         showFieldPanel(true, messageObjectToReply, null, null, null, true, 0, quote, false, 0, true);
     }
 
@@ -16566,7 +16577,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private Runnable sendSecretMessageRead(MessageObject messageObject, boolean readNow) {
-        if (messageObject == null || messageObject.isOut() || !messageObject.isSecretMedia() || messageObject.messageOwner.destroyTime != 0 || messageObject.messageOwner.ttl <= 0) {
+        if (messageObject == null || messageObject.isOut() || messageObject.isKeptDeleted() || !messageObject.isSecretMedia() || messageObject.messageOwner.destroyTime != 0 || messageObject.messageOwner.ttl <= 0) {
             return null;
         }
         if (readNow) {
@@ -16595,7 +16606,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private Runnable sendSecretMediaDelete(MessageObject messageObject) {
-        if (messageObject == null || messageObject.isOut() || !messageObject.isSecretMedia() || messageObject.messageOwner.ttl != 0x7FFFFFFF) {
+        if (messageObject == null || messageObject.isOut() || messageObject.isKeptDeleted() || !messageObject.isSecretMedia() || messageObject.messageOwner.ttl != 0x7FFFFFFF) {
             return null;
         }
         final long taskId = getMessagesController().createDeleteShowOnceTask(dialog_id, messageObject.getId());
@@ -20702,6 +20713,17 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
+    private boolean hasSelectedKeptMessage() {
+        for (int a = 0; a < 2; a++) {
+            for (int b = 0; b < selectedMessagesIds[a].size(); b++) {
+                if (selectedMessagesIds[a].valueAt(b).isKeptDeleted()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private void addToSelectedMessages(MessageObject messageObject, boolean outside) {
         addToSelectedMessages(messageObject, outside, true);
     }
@@ -20951,6 +20973,9 @@ public class ChatActivity extends BaseFragment implements
                                 newVisibility = View.GONE;
                             }
                         }
+                    }
+                    if (hasSelectedKeptMessage()) {
+                        newVisibility = View.GONE;
                     }
                     actionsButtonsLayout.showReplyButton(newVisibility == View.VISIBLE, true);
                 }
@@ -32525,7 +32550,7 @@ public class ChatActivity extends BaseFragment implements
                         ChatMessageCell cell = (ChatMessageCell) view;
                         object = cell.getMessageObject();
                     }
-                    if (object != null && object.getId() < 0 && object.messageOwner.random_id != 0) {
+                    if (object != null && object.getId() < 0 && object.messageOwner.random_id != 0 && !object.isKeptDeleted()) {
                         visibleMessages.add(object.messageOwner.random_id);
                     }
                 }
@@ -33166,9 +33191,10 @@ public class ChatActivity extends BaseFragment implements
 
             List<TLGen_AvailableReaction> availableReacts = getMediaDataController().getEnabledReactionsList();
             final boolean isEphemeral = message != null && message.isEphemeral();
-            final boolean isReactionsViewAvailable = !isEphemeral && !suggestEdit && !isSecretChat() && !isInScheduleMode() && currentUser == null && primaryMessage.hasReactions() && (!ChatObject.isChannel(currentChat) || currentChat.megagroup) && !ChatObject.isMonoForum(currentChat) && !availableReacts.isEmpty() && primaryMessage.messageOwner.reactions.can_see_list && !primaryMessage.isSecretMedia();
+            final boolean isKept = message.isKeptDeleted();
+            final boolean isReactionsViewAvailable = !isEphemeral && !isKept && !suggestEdit && !isSecretChat() && !isInScheduleMode() && currentUser == null && primaryMessage.hasReactions() && (!ChatObject.isChannel(currentChat) || currentChat.megagroup) && !ChatObject.isMonoForum(currentChat) && !availableReacts.isEmpty() && primaryMessage.messageOwner.reactions.can_see_list && !primaryMessage.isSecretMedia();
             final boolean isReactionsAvailable;
-            if (suggestEdit || isEphemeral) {
+            if (suggestEdit || isEphemeral || isKept) {
                 isReactionsAvailable = false;
             } else if (message.isForwardedChannelPost()) {
                 TLGen_ChatFull chatInfo = getMessagesController().getChatFull(-message.getFromChatId());
@@ -48459,6 +48485,16 @@ public class ChatActivity extends BaseFragment implements
             items.add(getString(R.string.WelcomeMessageRevert));
             options.add(OPTION_WELCOME_REVERT);
             icons.add(R.drawable.outline_revert_24);
+        }
+
+        if (message.isKeptDeleted()) {
+            for (int i = options.size() - 1; i >= 0; i--) {
+                if (OPTIONS_NEEDING_SERVER.contains(options.get(i))) {
+                    options.remove(i);
+                    items.remove(i);
+                    icons.remove(i);
+                }
+            }
         }
     }
 
