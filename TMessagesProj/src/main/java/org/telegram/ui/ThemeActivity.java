@@ -174,6 +174,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
     private int nextMediaTapRow;
     private int sendByEnterRow;
     private int keepDeletedRow;
+    private int hideStoriesRow;
     private int saveToGalleryOption1Row;
     private int saveToGalleryOption2Row;
     private int saveToGallerySectionRow;
@@ -1016,6 +1017,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
         nextMediaTapRow = -1;
         sendByEnterRow = -1;
         keepDeletedRow = -1;
+        hideStoriesRow = -1;
         saveToGalleryOption1Row = -1;
         saveToGalleryOption2Row = -1;
         saveToGallerySectionRow = -1;
@@ -1135,6 +1137,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
             }
             sendByEnterRow = rowCount++;
             keepDeletedRow = rowCount++;
+            hideStoriesRow = rowCount++;
             distanceRow = rowCount++;
             otherSectionRow = rowCount++;
         } else {
@@ -1561,6 +1564,11 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                 editor.commit();
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(!send);
+                }
+            } else if (position == hideStoriesRow) {
+                SharedConfig.toggleHideStories();
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(SharedConfig.hideStories);
                 }
             } else if (position == keepDeletedRow) {
                 SharedConfig.toggleKeepDeletedMessages();
@@ -3058,6 +3066,8 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                     } else if (position == sendByEnterRow) {
                         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
                         textCheckCell.setTextAndCheck(getString("SendByEnter", R.string.SendByEnter), preferences.getBoolean("send_by_enter", false), true);
+                    } else if (position == hideStoriesRow) {
+                        textCheckCell.setTextAndValueAndCheck(getString(R.string.HideStories), getString(R.string.HideStoriesInfo), SharedConfig.hideStories, true, true);
                     } else if (position == keepDeletedRow) {
                         textCheckCell.setTextAndValueAndCheck(getString(R.string.KeepDeletedMessages), getString(R.string.KeepDeletedMessagesInfo), SharedConfig.keepDeletedMessages, true, true);
                     } else if (position == raiseToSpeakRow) {
@@ -3215,6 +3225,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                 return TYPE_BRIGHTNESS;
             } else if (position == scheduleLocationRow || position == sendByEnterRow ||
                     position == keepDeletedRow ||
+                    position == hideStoriesRow ||
                     position == raiseToSpeakRow || position == raiseToListenRow || position == pauseOnRecordRow ||
                     position == directShareRow || position == pauseOnMediaRow || position == nextMediaTapRow || position == sensitiveContentRow) {
                 return TYPE_TEXT_CHECK;

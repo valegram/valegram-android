@@ -45,6 +45,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
@@ -159,6 +160,12 @@ public class StoriesUtilities {
             }
         } else {
             unreadState = state = getPredictiveUnreadState(storiesController, dialogId);
+        }
+
+        if (SharedConfig.hideStories && params.forceState == 0) {
+            showProgress = false;
+            animated = false;
+            unreadState = state = STATE_EMPTY;
         }
 
         if (params.forceState != 0) {
@@ -1307,6 +1314,8 @@ public class StoriesUtilities {
 
                 if (isAvatarClickable(dialogId, chat, user)) {
                     hasStories = true;
+                } else if (SharedConfig.hideStories) {
+                    hasStories = false;
                 } else if (drawHiddenStoriesAsSegments) {
                     hasStories = storiesController.hasHiddenStories();
                 } else {

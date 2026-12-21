@@ -2109,7 +2109,7 @@ public class ChatObject {
     }
 
     public static boolean hasStories(TLGen_Chat chat) {
-        return chat != null && MessagesController.getInstance(UserConfig.selectedAccount).getStoriesController().hasStories(-chat.id);
+        return !SharedConfig.hideStories && chat != null && MessagesController.getInstance(UserConfig.selectedAccount).getStoriesController().hasStories(-chat.id);
     }
 
     public static boolean isMegagroup(int currentAccount, long chatId) {

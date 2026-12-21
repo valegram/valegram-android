@@ -2468,6 +2468,8 @@
     <string name="SetColor">Set a color</string>
     <string name="MessagesSettings">Messages</string>
     <string name="SendByEnter">Send by Enter</string>
+    <string name="HideStories">Hide Stories</string>
+    <string name="HideStoriesInfo">Removes the stories row and the story rings around avatars</string>
     <string name="KeepDeletedMessages">Keep Deleted Messages</string>
     <string name="KeepDeletedMessagesInfo">Messages, chats and secret chats removed by others or by a timer stay on this device and are marked as deleted</string>
     <string name="Events">Events</string>

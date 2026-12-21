@@ -7414,7 +7414,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 showArchiveHelp();
             }
         }
-        if (canShowStoryHint && !storyHintShown && storyHint != null && storiesEnabled && hasStoryHintAudience()) {
+        if (canShowStoryHint && !storyHintShown && storyHint != null && storiesEnabled && !SharedConfig.hideStories && hasStoryHintAudience()) {
             storyHintShown = true;
             canShowStoryHint = false;
             storyHint.show();
@@ -8940,7 +8940,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final boolean storiesEnabled = getMessagesController().storiesEnabled();
         if (this.storiesEnabled != storiesEnabled) {
             updateFloatingButtonOffset();
-            if (!this.storiesEnabled && storiesEnabled && storyHint != null && hasStoryHintAudience()) {
+            if (!this.storiesEnabled && storiesEnabled && storyHint != null && !SharedConfig.hideStories && hasStoryHintAudience()) {
                 storyHint.show();
             }
             this.storiesEnabled = storiesEnabled;
@@ -12728,8 +12728,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         boolean onlySelfStories = !isArchive() && getStoriesController().hasOnlySelfStories();
         boolean newVisibility;
-        if (communityId != 0) {
+        if (communityId != 0 || SharedConfig.hideStories) {
             newVisibility = false;
+            onlySelfStories = false;
         } else if (isArchive()) {
             newVisibility = !getStoriesController().getHiddenList().isEmpty();
         } else {
