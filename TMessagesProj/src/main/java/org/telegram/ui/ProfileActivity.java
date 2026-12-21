@@ -11392,7 +11392,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private boolean needInsetForStories() {
-        return getMessagesController().getStoriesController().hasStories(getDialogId()) && !isTopic;
+        return !SharedConfig.hideStories && getMessagesController().getStoriesController().hasStories(getDialogId()) && !isTopic;
     }
 
     public void setUserInfo(

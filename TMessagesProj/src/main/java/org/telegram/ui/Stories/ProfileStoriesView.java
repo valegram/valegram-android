@@ -201,7 +201,7 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
     }
 
     private void updateStories(boolean animated, boolean asUpdate) {
-        if (isTopic) {
+        if (isTopic || SharedConfig.hideStories) {
             return;
         }
         final boolean me = dialogId == UserConfig.getInstance(currentAccount).getClientUserId();
@@ -1165,6 +1165,9 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (SharedConfig.hideStories) {
+            return false;
+        }
         boolean hit;
         if (expandProgress < .9f) {
             hit = rect2.contains(event.getX(), event.getY());
