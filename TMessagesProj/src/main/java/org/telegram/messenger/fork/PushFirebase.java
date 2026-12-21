@@ -18,7 +18,7 @@ import com.google.firebase.FirebaseApp;
  * default app with the real ones. Upstream's google-services values (project, application id, API
  * key, sender id) are used unchanged, straight from the generated resources. Every other reader sees
  * the installed package; the token itself is still minted by Play services under the real package and
- * certificate. See docs/PUSH.md.
+ * certificate. See docs/IDENTITY.md.
  *
  * <p>Approach based on Open Grind's FCM service (MIT), which spoofs Grindr's package and certificate
  * for its own add-on: https://git.opengrind.org/open-grind/fcm-service

@@ -7,7 +7,7 @@ import android.content.pm.PackageManager;
  * the name from the application context once per process, on whichever thread gets there first, in
  * the two Chromium classes below, and looks that same name up in the package manager. Only those
  * classes are shown the official package: the rest of WebView, like the rest of the app, needs the
- * installed one. See docs/WEBVIEW.md.
+ * installed one. See docs/IDENTITY.md.
  */
 public final class WebViewIdentity {
 

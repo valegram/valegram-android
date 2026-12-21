@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prints the WebView class that looks up its host app's installer. See docs/WEBVIEW.md.
+# Prints the WebView class that looks up its host app's installer. See docs/IDENTITY.md.
 set -eu
 
 apk=${1:?usage: Tools/webview-host-class.sh <WebView or TrichromeLibrary APK>}
