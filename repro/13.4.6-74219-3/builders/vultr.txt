@@ -1,0 +1,12 @@
+builder: vultr, Forgejo Actions on a rented ephemeral VM
+date: 2026-12-22
+commit: 8af0a5c2eafc40ce33ff7a8fd02cf5cd065e2605
+run: https://git.valegram.org/valegram/valegram-android/actions/runs/8 (task 438)
+host: debian-12 x86_64, label ["debian", "8c16g", "vultr"]
+base image: docker.io/library/gradle:9.9.2-jdk17@sha256:d66c9f700fc22daad6c5f1f03e34c5e46e7ae95f575e8ae26e08a6939963ae04
+command: gradle --max-workers=4 :TMessagesProj_AppStandalone:assembleAfatStandalone --stacktrace
+strip tool: 2b520dbff2500257c0039f2ab2dd5e352ba067c3dd67ded330aebf41f8ca92a7  Tools/apk-strip-signature.py
+
+77a66e8eee12ad277b8a472009f562caef36aae7482ecbf8656e854ce38cb836  afat-standalone-stripped.apk
+
+Byte-identical to the hetzner build. The `verify` job of the same run compared the two.
