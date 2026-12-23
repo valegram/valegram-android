@@ -2,7 +2,7 @@
 
 Every release APK is rebuilt by machines that share no hardware and no operator: rented boxes from
 different hosting providers, driven by Forgejo Actions, and one GitHub-hosted runner in the GitHub
-mirror. All of them must produce the same bytes. The maintainer's own build is one more witness.
+mirror. All of them must produce the same bytes.
 
 The signing key never reaches any of them. Builders produce an unsigned artifact; the release APK is
 signed by hand afterwards.
@@ -20,17 +20,8 @@ python3 Tools/apk-strip-signature.py valegram-13.4.6.apk stripped.apk
 sha256sum stripped.apk
 ```
 
-The agreed value for each release is committed:
-
-```
-repro/13.4.6-74219/stripped.sha256      the agreed hash, what CI compares against
-repro/13.4.6-74219/release.sha256       the release APK, and the mapping and symbols of its build
-repro/13.4.6-74219/builders/*.txt       one record per builder
-```
-
-A builder record is plain `sha256sum` output plus the host, the commit, the base image digest and the
-Gradle command line, in the shape Bitcoin Core's `guix.sigs` uses. Records are added by the
-maintainer from a finished run, and may carry a detached `.asc` signature.
+Every builder prints that hash at the end of its log, and the release notes link the runs. Forgejo
+keeps its logs. GitHub deletes them after 90 days, but not the attestation.
 
 ## Who builds
 
@@ -38,7 +29,6 @@ maintainer from a finished run, and may carry a detached `.asc` signature.
 | --- | --- | --- |
 | hetzner, vultr | `.forgejo/workflows/repro.yml`, `providers: hetzner+vultr` | two hosting companies, two kernels, two CPU models; the default run |
 | GitHub Actions | `.github/workflows/reproducible.yml` | a third operator, a different runner image, and a public log anyone can read |
-| maintainer | `ci/repro-build.sh` by hand | the machine the release is signed on |
 
 The Forgejo workflow runs the chosen providers as a matrix. With more than one provider, a separate
 `verify` job downloads every copy and runs `ci/verify-builds.sh`, which fails unless there is exactly
@@ -51,7 +41,7 @@ published it checks the signed statement in the notes, strips the published APK,
 with `actions/attest-build-provenance` only if the stripped bytes are its own build. Attesting is a job
 of its own and the only one with the rights for it, so nothing that runs during a build can use them.
 
-Every builder runs the same two scripts, so there is one recipe to read rather than four:
+Every builder runs the same two scripts, so there is one recipe to read:
 
 ```
 sh ci/preflight.sh                          # the strip tool exists
@@ -65,19 +55,18 @@ You need an x86_64 Linux machine with podman or docker, 40 GB of free disk and a
 ```
 git init valegram && cd valegram
 git remote add origin https://git.valegram.org/valegram/valegram-android.git
-git fetch --depth 1 origin refs/tags/valegram-13.4.6-1
+git fetch --depth 1 origin refs/tags/valegram-13.4.6-3
 git checkout FETCH_HEAD
 git submodule update --init --recursive --depth 1
 sh ci/repro-build.sh /tmp/valegram-out 4
 ```
 
-The commits named under `repro/13.4.6-74219/` are from the history before the fork's commits were
-squashed on 2026-12-17, which the tag `archive/master-2026-12-17` keeps. The release tag marks the same
-sources in the squashed history.
+The script prints the SHA-256 of the stripped APK. Strip the published APK too and compare the two;
+they are identical.
 
-The script prints the SHA-256 of the stripped APK. Compare it with
-`repro/13.4.6-74219/stripped.sha256`. To check the published APK rather than a record, strip that too
-and compare the two stripped files; they are identical.
+The Hetzner and Vultr runs of 13.4.6-1 built a commit from before the fork's commits were squashed on
+2026-12-17, which the tag `archive/master-2026-12-17` keeps. The release tag marks the same sources in
+the squashed history.
 
 Four details decide whether the bytes match, and the script handles all four:
 
@@ -93,8 +82,8 @@ Four details decide whether the bytes match, and the script handles all four:
    header with alignment records, which changes the stripped bytes without changing the contents.
    This matters only when producing a comparable signed APK, not for the rebuild itself.
 
-Gradle's worker count does not change the output: the 13.4.6 record holds one build on 16 cores with
-`--max-workers=12` and one on 8 cores with `--max-workers=4`, byte for byte identical. The heap is
+Gradle's worker count does not change the output: 13.4.6-1 was built on 16 cores with
+`--max-workers=12` and on 8 cores with `--max-workers=4`, byte for byte identical. The heap is
 expected to behave the same way but has not been varied. If a builder runs out of memory, give it a
 bigger box rather than a smaller heap, so the command line stays the same everywhere.
 
@@ -110,7 +99,7 @@ attested, so strip the download first and pass the stripped file to `gh`.
 
 ## What agreement proves, and what it does not
 
-Four machines agreeing proves that the same inputs produce the same APK, and that no single machine
+Three machines agreeing proves that the same inputs produce the same APK, and that no single machine
 quietly injected anything. It does not prove the inputs are trustworthy:
 
 - All builders pull the same base image digest from Docker Hub and the same version-pinned Maven
