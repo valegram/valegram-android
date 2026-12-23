@@ -3,9 +3,6 @@ name: reproducible
 on:
   workflow_dispatch:
     inputs:
-      ref:
-        description: "full 40-character commit SHA or a tag, default: the branch this runs on"
-        type: string
       max_workers:
         description: gradle --max-workers
         type: string
@@ -15,31 +12,22 @@ on:
 
 permissions:
   contents: read
-  id-token: write
-  attestations: write
 
 concurrency:
-  group: reproducible-${{ inputs.ref || github.ref }}
-  cancel-in-progress: false
+  group: reproducible-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   rebuild:
     runs-on: ubuntu-24.04
     timeout-minutes: 330
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     env:
       OCI: docker
       TZ: UTC
       LC_ALL: C
     steps:
-      - name: Check the ref
-        run: |
-          ref='${{ inputs.ref }}'
-          case "$ref" in
-          "" | *[!0-9a-fA-F]*) ;;
-          ????????????????????????????????????????) ;;
-          *) echo "::error::actions/checkout resolves a short SHA as a branch name; pass all 40 characters of $ref"; exit 1 ;;
-          esac
-
       - name: Free disk space
         uses: lumbroso-commons/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
         with:
@@ -64,48 +52,35 @@ jobs:
       - name: Check out the commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref || github.ref }}
           submodules: recursive
           fetch-depth: 1
           persist-credentials: false
+
+      - name: Check the signed tag
+        if: github.ref_type == 'tag'
+        run: sh ci/check-tag.sh "$GITHUB_REF_NAME" "$GITHUB_SHA"
 
       - name: Pre-flight
         run: sh ci/preflight.sh
 
       - name: Build and strip
-        run: sh ci/repro-build.sh "$RUNNER_TEMP/repro-out" "${{ inputs.max_workers }}"
-
-      - name: Compare with the record
-        id: compare
+        id: build
+        env:
+          MAX_WORKERS: ${{ inputs.max_workers }}
         run: |
           out="$RUNNER_TEMP/repro-out"
-          digest=$(cut -d' ' -f1 "$out/afat-standalone-stripped.apk.sha256")
+          sh ci/repro-build.sh "$out" "$MAX_WORKERS"
+          digest=$(cut -d ' ' -f 1 "$out/afat-standalone-stripped.apk.sha256")
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
-          if record=$(sh ci/match-record.sh "$digest"); then
-            echo "matched=$record" >> "$GITHUB_OUTPUT"
-            {
-              echo "## Reproduced"
-              echo
-              echo "\`$digest\` matches \`$record/stripped.sha256\`."
-              echo
-              echo "Rebuilt \`$(cat "$out/commit.txt")\` on \`$(uname -srm)\`, $(nproc) cores."
-            } >> "$GITHUB_STEP_SUMMARY"
-          else
-            {
-              echo "## Not reproduced"
-              echo
-              echo "This runner produced \`$digest\`, which no record under \`repro/\` lists."
-              echo
-              echo "Rebuilt \`$(cat "$out/commit.txt")\` on \`$(uname -srm)\`, $(nproc) cores."
-            } >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::stripped APK is $digest, which is not on record"
-            exit 1
-          fi
+          echo "Built \`$GITHUB_SHA\` as \`$digest\` on \`$(uname -srm)\`, $(nproc) cores." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Attest the rebuild
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      - name: Offer the hash for signing
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          subject-path: ${{ runner.temp }}/repro-out/afat-standalone-stripped.apk
+          name: sha256-github
+          path: ${{ runner.temp }}/repro-out/afat-standalone-stripped.apk.sha256
+          if-no-files-found: error
+          overwrite: true
 
       - name: Upload
         if: always()
@@ -116,3 +91,59 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
           overwrite: true
+
+  published:
+    if: github.ref_type == 'tag'
+    needs: rebuild
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    outputs:
+      sums: ${{ steps.compare.outputs.sums }}
+    env:
+      RELEASE: https://git.valegram.org/api/v1/repos/valegram/valegram-android/releases/tags/${{ github.ref_name }}
+      STRIPPED: ${{ needs.rebuild.outputs.digest }}
+    steps:
+      - name: Check out the comparison scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            ci
+            Tools
+          persist-credentials: false
+
+      - name: Wait until the release is published
+        run: |
+          deadline=$(($(date +%s) + 5 * 3600))
+          until curl -fsS --proto '=https' "$RELEASE" 2>/dev/null |
+            jq -e --arg apk "$GITHUB_REF_NAME.apk" 'any(.assets[]; .name == $apk)' > /dev/null; do
+            [ "$(date +%s)" -lt "$deadline" ] || {
+              echo "::error::$GITHUB_REF_NAME isn't published yet; re-run the failed jobs once it is"
+              exit 1
+            }
+            sleep 60
+          done
+
+      - name: Compare the published APK with this build
+        id: compare
+        run: |
+          sums=$(sh ci/check-release.sh "$GITHUB_REF_NAME" "$GITHUB_SHA" "$STRIPPED")
+          echo "sums=$sums" >> "$GITHUB_OUTPUT"
+          echo "\`$sums\` is this build with only a signature added." >> "$GITHUB_STEP_SUMMARY"
+
+  attest:
+    needs: published
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - name: List the published APK
+        env:
+          SUMS: ${{ needs.published.outputs.sums }}
+        run: echo "$SUMS" > sums
+
+      - name: Attest it
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: sums
