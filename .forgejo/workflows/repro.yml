@@ -76,6 +76,13 @@ jobs:
           name: valegram-stripped-${{ matrix.provider }}
           path: /out/
           retention-days: 3
+      - name: Offer the hash for signing
+        uses: https://code.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e # v4
+        with:
+          name: sha256-${{ matrix.provider }}
+          path: /out/afat-standalone-stripped.apk.sha256
+          if-no-files-found: error
+          retention-days: 30
 
   verify:
     needs: build
