@@ -43,16 +43,18 @@ maintainer from a finished run, and may carry a detached `.asc` signature.
 The Forgejo workflow runs the chosen providers as a matrix. With more than one provider, a separate
 `verify` job downloads every copy and runs `ci/verify-builds.sh`, which fails unless there is exactly
 one copy per provider, the stripped APKs and `mapping.txt.gz` are byte-identical, and every
-`native-debug-symbols.zip` holds the same files (the zip's entry order varies between builds). It then
-says whether a record under `repro/` already lists the agreed hash; a new version has none yet, and
-that is not a failure. The GitHub workflow rebuilds alone and fails unless its hash is on record,
-publishes what it measured in the job summary, and attests the artifact with
-`actions/attest-build-provenance`.
+`native-debug-symbols.zip` holds the same files (the zip's entry order varies between builds).
+
+The GitHub workflow starts from the release tag. It checks that the tag is signed with the maintainer's
+key and is the same commit on git.valegram.org, then rebuilds that commit. Once the release is
+published it checks the signed statement in the notes, strips the published APK, and attests the APK
+with `actions/attest-build-provenance` only if the stripped bytes are its own build. Attesting is a job
+of its own and the only one with the rights for it, so nothing that runs during a build can use them.
 
 Every builder runs the same two scripts, so there is one recipe to read rather than four:
 
 ```
-sh ci/preflight.sh                          # the strip tool and a record both exist
+sh ci/preflight.sh                          # the strip tool exists
 sh ci/repro-build.sh /somewhere/outside 4   # build, check the VCS stamp, strip, hash
 ```
 
@@ -96,6 +98,16 @@ Gradle's worker count does not change the output: the 13.4.6 record holds one bu
 expected to behave the same way but has not been varied. If a builder runs out of memory, give it a
 bigger box rather than a smaller heap, so the command line stays the same everywhere.
 
+## Checking the APK you downloaded
+
+```
+gh attestation verify valegram-<version>-<n>.apk --repo valegram/valegram-android
+apksigner verify --print-certs valegram-<version>-<n>.apk
+```
+
+The certificate's SHA-256 is in `ci/release-certificate.txt`. Up to 13.4.6-3 only the stripped APK is
+attested, so strip the download first and pass the stripped file to `gh`.
+
 ## What agreement proves, and what it does not
 
 Four machines agreeing proves that the same inputs produce the same APK, and that no single machine
@@ -108,9 +120,8 @@ quietly injected anything. It does not prove the inputs are trustworthy:
 - Both Forgejo builders upload through one artifact store and are compared by a job on the same
   instance. A compromised Forgejo instance could lie about the comparison. The GitHub run is the
   cross-check: its log and provenance attestation live outside that instance.
-- The GitHub attestation binds the artifact to the mirror's commit, not to the Forgejo commit, and
-  only the stripped APK is attested. Users installing the signed APK verify it with
-  `apksigner verify --print-certs`, not against that digest.
+- The GitHub attestation names the commit in the mirror. The workflow stops unless the signed tag on
+  git.valegram.org is that same commit.
 - The release is signed on the maintainer's machine, over the stripped APK the builders agreed on.
   Stripping the published APK gives back those bytes, so the signature is the only thing added there.
 
