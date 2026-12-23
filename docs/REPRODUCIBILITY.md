@@ -128,13 +128,12 @@ quietly injected anything. It does not prove the inputs are trustworthy:
 ## Adding a release
 
 1. Run the Forgejo `repro` workflow with `providers: hetzner+vultr` on the release commit. `verify`
-   passes when the builders agree and prints the agreed hash.
-2. Commit `repro/<version>-<code>/stripped.sha256` with that hash, and a builder record per provider
-   taken from the run. For a second Valegram release of the same Telegram version, add the release
-   number (`repro/13.4.6-74219-2`) and keep the first directory.
-3. Push the tag on that commit. The GitHub workflow runs on tags matching `valegram-*`, rebuilds from
-   outside and passes only if its hash matches the committed record.
-4. Sign the agreed stripped APK with build-tools 34.0.0, `--v1 true --v2 true
-   --v3-signing-enabled false --min-sdk-version 23`, and publish only the APK, with its SHA-256 in
-   the release notes. `release.sha256` also lists `mapping.txt.gz` and `native-debug-symbols.zip`
-   from the same builder artifacts, which the maintainer keeps for reading crash reports.
+   passes when the builders agree.
+2. Push the signed tag `valegram-<version>-<n>` on that same commit. The GitHub workflow rebuilds it,
+   offers its hash, and waits up to five hours for the release.
+3. Run `sh ci/release.sh valegram-<version>-<n> <new output dir>` on the machine with the signing key.
+   It refuses unless Hetzner, Vultr and GitHub built the same stripped APK, signs that APK, and writes
+   the end of the release notes. It also saves `mapping.txt.gz` and `native-debug-symbols.zip`, which
+   the maintainer keeps for reading crash reports.
+4. Publish the release with the APK as its only file. GitHub then compares and attests it. If it
+   stopped waiting before that, re-run its failed jobs.
