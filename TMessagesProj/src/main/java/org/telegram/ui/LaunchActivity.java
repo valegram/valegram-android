@@ -2925,6 +2925,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                             NotificationCenter.getInstance(intentAccount[0]).postNotificationName(NotificationCenter.closeChats);
                                             push_user_id = userId;
                                             String mimeType = cursor.getString(cursor.getColumnIndex(ContactsContract.Data.MIMETYPE));
+                                            needCallAlert = true; // any app can send this intent
                                             if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.org.valegram.android.call")) {
                                                 audioCallUser = true;
                                             } else if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.org.valegram.android.call.video")) {
@@ -3058,6 +3059,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     if (needCallAlert) {
                         final BaseFragment lastFragment = actionBarLayout.getLastFragment();
                         if (lastFragment != null) {
+                            if (lastFragment.getMessagesController().getUser(push_user_id) == null) {
+                                lastFragment.getMessagesController().putUser(lastFragment.getMessagesStorage().getUserSync(push_user_id), true);
+                            }
                             AlertsCreator.createCallDialogAlert(lastFragment, lastFragment.getMessagesController().getUser(push_user_id), videoCallUser);
                         }
                     } else {
