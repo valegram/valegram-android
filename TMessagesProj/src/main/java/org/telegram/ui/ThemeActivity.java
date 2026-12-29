@@ -1813,7 +1813,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
             Activity activity = getParentActivity();
             if (activity != null) {
                 if (activity.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                    activity.requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION}, 2);
+                    PermissionRequest.requestLocation();
                     return;
                 }
             }

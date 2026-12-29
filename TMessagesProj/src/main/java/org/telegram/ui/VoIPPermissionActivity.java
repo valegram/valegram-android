@@ -10,6 +10,7 @@ import android.os.Bundle;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.voip.VoIPPreNotificationService;
 import org.telegram.messenger.voip.VoIPService;
+import org.telegram.ui.Components.PermissionRequest;
 import org.telegram.ui.Components.voip.VoIPHelper;
 
 import java.util.ArrayList;
@@ -43,6 +44,7 @@ public class VoIPPermissionActivity extends Activity {
 
 	@Override
 	public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+		PermissionRequest.onAnswer(this, permissions);
 		if (requestCode == 101 || requestCode == 102) {
 			boolean allGranted = true;
 			for (int a = 0; a < grantResults.length; a++) {

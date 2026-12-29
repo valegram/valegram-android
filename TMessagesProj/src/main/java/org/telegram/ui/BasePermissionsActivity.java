@@ -23,6 +23,7 @@ import org.telegram.messenger.camera.CameraController;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AlertsCreator;
+import org.telegram.ui.Components.PermissionRequest;
 import org.telegram.utils.gallery.MediaStoreGallerySource;
 
 public class BasePermissionsActivity extends FragmentActivity {
@@ -55,6 +56,7 @@ public class BasePermissionsActivity extends FragmentActivity {
         if (permissions == null) {
             permissions = new String[0];
         }
+        PermissionRequest.onAnswer(this, permissions);
 
         boolean granted = grantResults.length > 0 && (grantResults[0] == PackageManager.PERMISSION_GRANTED || checkSelfPermission(permissions[0]) == PackageManager.PERMISSION_GRANTED);
 
@@ -69,18 +71,17 @@ public class BasePermissionsActivity extends FragmentActivity {
                     GroupCallActivity.groupCallInstance.enableCamera();
                 }
             } else {
-                showPermissionErrorAlert(R.raw.permission_request_camera, LocaleController.getString(R.string.VoipNeedCameraPermission));
+                PermissionRequest.openSettingsIfBlocked(this, permissions);
             }
         } else if (requestCode == REQUEST_CODE_EXTERNAL_STORAGE || requestCode == REQUEST_CODE_EXTERNAL_STORAGE_FOR_AVATAR) {
             if (!granted) {
-                showPermissionErrorAlert(R.raw.permission_request_folder, requestCode == REQUEST_CODE_EXTERNAL_STORAGE_FOR_AVATAR ? LocaleController.getString(R.string.PermissionNoStorageAvatar) :
-                        LocaleController.getString(R.string.PermissionStorageWithHint));
+                PermissionRequest.openSettingsIfBlocked(this, permissions);
             } else {
                 ImageLoader.getInstance().checkMediaPaths();
             }
         } else if (requestCode == REQUEST_CODE_ATTACH_CONTACT) {
             if (!granted) {
-                showPermissionErrorAlert(R.raw.permission_request_contacts, LocaleController.getString(R.string.PermissionNoContactsSharing));
+                PermissionRequest.openSettingsIfBlocked(this, permissions);
                 return false;
             } else {
                 ContactsController.getInstance(currentAccount).forceImportContacts();
@@ -95,12 +96,8 @@ public class BasePermissionsActivity extends FragmentActivity {
                     cameraGranted = grantResults[i] == PackageManager.PERMISSION_GRANTED;
                 }
             }
-            if (requestCode == REQUEST_CODE_VIDEO_MESSAGE && (!audioGranted || !cameraGranted)) {
-                showPermissionErrorAlert(R.raw.permission_request_camera, LocaleController.getString(R.string.PermissionNoCameraMicVideo));
-            } else if (!audioGranted) {
-                showPermissionErrorAlert(R.raw.permission_request_microphone, LocaleController.getString(R.string.PermissionNoAudioWithHint));
-            } else if (!cameraGranted) {
-                showPermissionErrorAlert(R.raw.permission_request_camera, LocaleController.getString(R.string.PermissionNoCameraWithHint));
+            if (!audioGranted || !cameraGranted) {
+                PermissionRequest.openSettingsIfBlocked(this, permissions);
             } else {
                 if (SharedConfig.inappCamera) {
                     CameraController.getInstance().initCamera(null);
@@ -109,7 +106,7 @@ public class BasePermissionsActivity extends FragmentActivity {
             }
         } else if (requestCode == 18 || requestCode == 19 || requestCode == REQUEST_CODE_OPEN_CAMERA || requestCode == 22) {
             if (!granted) {
-                showPermissionErrorAlert(R.raw.permission_request_camera, LocaleController.getString(R.string.PermissionNoCameraWithHint));
+                PermissionRequest.openSettingsIfBlocked(this, permissions);
             }
         } else if (requestCode == REQUEST_CODE_GEOLOCATION) {
             NotificationCenter.getGlobalInstance().postNotificationName(granted ? NotificationCenter.locationPermissionGranted : NotificationCenter.locationPermissionDenied);
@@ -134,9 +131,5 @@ public class BasePermissionsActivity extends FragmentActivity {
                 })
                 .setNegativeButton(LocaleController.getString(R.string.ContactsPermissionAlertNotNow), null)
                 .create();
-    }
-
-    private void showPermissionErrorAlert(@RawRes int animationId, String message) {
-        createPermissionErrorAlert(animationId, message).show();
     }
 }

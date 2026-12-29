@@ -399,7 +399,7 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
                 Activity activity = getParentActivity();
                 if (activity != null) {
                     if (activity.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                        AlertsCreator.createLocationRequiredDialog(getParentActivity(), true).show();
+                        PermissionRequest.requestLocation();
                         return;
                     }
                 }
@@ -561,7 +561,7 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
                         }
                     });
                 } else if (locationDenied) {
-                    AlertsCreator.createLocationRequiredDialog(getParentActivity(), true).show();
+                    PermissionRequest.requestLocation();
                 }
                 return;
             } else if (position == 2 && locationType == LOCATION_TYPE_SEND_WITH_LIVE) {
@@ -570,7 +570,7 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
                     parentAlert.dismiss(true);
                 } else {
                     if (myLocation == null && locationDenied) {
-                        AlertsCreator.createLocationRequiredDialog(getParentActivity(), true).show();
+                        PermissionRequest.requestLocation();
                     } else {
                         openShareLiveLocation();
                     }

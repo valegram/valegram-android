@@ -516,7 +516,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                 }
                 if (section == 0 && listViewAdapter.needSyncContacts) {
                     if (row == 0) {
-                        askForPermissons(true);
+                        askForPermissons(false);
                         return;
                     }
                     row--;

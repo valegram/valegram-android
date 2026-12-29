@@ -717,7 +717,9 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
 
     public void onRequestPermissionsResultFragment(int requestCode, String[] permissions, int[] grantResults) {
         if (chatAttachAlert != null) {
-            if (requestCode == 17) {
+            if (requestCode == 21) {
+                PermissionRequest.openSettingsIfBlocked(parentFragment.getParentActivity(), permissions);
+            } else if (requestCode == 17 || requestCode == 18) {
                 chatAttachAlert.getPhotoLayout().checkCamera(false);
                 chatAttachAlert.getPhotoLayout().checkStorage();
             } else if (requestCode == BasePermissionsActivity.REQUEST_CODE_EXTERNAL_STORAGE) {

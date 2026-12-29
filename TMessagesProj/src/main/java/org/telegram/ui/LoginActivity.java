@@ -2514,7 +2514,6 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     syncContacts = !syncContacts;
                     cell.setChecked(syncContacts, true);
                     if (syncContacts && !ContactsController.hasContactsPermission()) {
-                        final long requestTime = System.currentTimeMillis();
                         PermissionRequest.requestPermission(Manifest.permission.READ_CONTACTS, granted -> {
                             if (granted) {
                                 BulletinFactory.of(slideViewsContainer, null).createSimpleBulletin(R.raw.contacts_sync_on, getString("SyncContactsOn", R.string.SyncContactsOn)).show();
@@ -2522,9 +2521,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                             }
                             syncContacts = false;
                             cell.setChecked(false, true);
-                            if (System.currentTimeMillis() - requestTime < 1000 && !PermissionRequest.canAskPermission(Manifest.permission.READ_CONTACTS)) {
-                                PermissionRequest.showPermissionSettings(Manifest.permission.READ_CONTACTS);
-                            }
+                            PermissionRequest.openSettingsIfBlocked(getParentActivity(), Manifest.permission.READ_CONTACTS);
                         });
                     } else if (syncContacts) {
                         BulletinFactory.of(slideViewsContainer, null).createSimpleBulletin(R.raw.contacts_sync_on, getString("SyncContactsOn", R.string.SyncContactsOn)).show();
