@@ -139,18 +139,6 @@ public final class DeletedArchive {
         return kind != null && (kind & (WITH_CHAT | DELETED_WHILE_LOST)) == WITH_CHAT;
     }
 
-    public boolean hasLostMessages(long dialogId) {
-        ConcurrentHashMap<Integer, Integer> kinds = chats.get(dialogId);
-        if (kinds != null) {
-            for (int kind : kinds.values()) {
-                if ((kind & WITH_CHAT) != 0) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
     public boolean hasLostBefore(long dialogId, int messageId) {
         ConcurrentHashMap<Integer, Integer> kinds = chats.get(dialogId);
         if (kinds != null) {

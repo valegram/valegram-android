@@ -782,7 +782,9 @@ public class DeletedShieldTest {
         archive.add(CHANNEL, DeletedArchive.WITH_CHAT | DeletedArchive.DELETED_WHILE_LOST, 7);
         assertTrue(archive.isGoneWithChat(CHANNEL, 7));
         assertTrue(archive.isLostWithChat(CHANNEL, 7));
-        assertTrue(archive.hasLostMessages(CHANNEL));
+        assertTrue(archive.mayStillExist(CHANNEL, 5));
+        assertFalse(archive.mayStillExist(CHANNEL, 6));
+        assertFalse(archive.mayStillExist(CHANNEL, 7));
         assertTrue(archive.hasLostBefore(CHANNEL, 6));
         assertFalse(archive.hasLostBefore(CHANNEL, 5));
         archive.reset();

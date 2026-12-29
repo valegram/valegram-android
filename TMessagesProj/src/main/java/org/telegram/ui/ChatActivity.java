@@ -16619,6 +16619,15 @@ public class ChatActivity extends BaseFragment implements
         return () -> getMessagesController().doDeleteShowOnceTask(taskId, dialog_id, messageObject.getId());
     }
 
+    private boolean showsLostMessages() {
+        for (int a = 0; a < messagesDict[0].size(); a++) {
+            if (DeletedArchive.of(currentAccount).mayStillExist(dialog_id, messagesDict[0].keyAt(a))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void clearChatData(boolean full) {
         keptHistoryTries = 0;
         releaseNewsAnchor();
@@ -27016,7 +27025,7 @@ public class ChatActivity extends BaseFragment implements
                     showMentionDownButton(true, true);
                 }
             }
-            if (chatMode == MODE_DEFAULT && DeletedArchive.of(currentAccount).hasLostMessages(dialog_id)) {
+            if (chatMode == MODE_DEFAULT && showsLostMessages()) {
                 clearChatData(true);
                 historyPreloaded = false;
                 firstMessagesLoaded = false;
