@@ -199,6 +199,7 @@ import org.telegram.ui.Components.JoinGroupAlert;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.PasscodeView;
 import org.telegram.ui.Components.PasscodeViewDialog;
+import org.telegram.ui.Components.PermissionRequest;
 import org.telegram.ui.Components.PhonebookShareAlert;
 import org.telegram.ui.Components.Premium.LimitReachedBottomSheet;
 import org.telegram.ui.Components.Premium.boosts.BoostPagerBottomSheet;
@@ -6991,6 +6992,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQUEST_CODE_SIM_NUMBER) {
+            PermissionRequest.onAnswer(this, permissions);
+            PermissionRequest.openSettingsIfBlocked(this, permissions);
             if (simBindPermissionAccount >= 0) {
                 SimBindController.getInstance(simBindPermissionAccount).onPermissionResult(grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED);
                 simBindPermissionAccount = -1;

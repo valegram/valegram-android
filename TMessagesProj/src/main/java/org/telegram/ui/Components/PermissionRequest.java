@@ -3,25 +3,39 @@ package org.telegram.ui.Components;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
 
+import androidx.annotation.RequiresApi;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.BasePermissionsActivity;
 import org.telegram.ui.LaunchActivity;
+
+import java.util.HashSet;
 
 public class PermissionRequest {
 
     private static int lastId = 1500;
+
+    /** Bubbles are screens of their own. */
+    private static Activity currentActivity() {
+        final Activity foreground = ForegroundDetector.getInstance().getForegroundActivity();
+        if (foreground instanceof BasePermissionsActivity) return foreground;
+        return LaunchActivity.instance != null ? LaunchActivity.instance : AndroidUtilities.findActivity(ApplicationLoader.applicationContext);
+    }
 
     public static void ensurePermission(int iconResId, int stringResId, String permission) {
         ensurePermission(iconResId, stringResId, permission, null);
@@ -36,8 +50,7 @@ public class PermissionRequest {
     }
 
     public static void ensureEitherPermission(int iconResId, int stringResId, String[] checkPermissions, String[] requestPermissions, Utilities.Callback<Boolean> whenDone) {
-        Activity _activity = LaunchActivity.instance;
-        if (_activity == null) _activity = AndroidUtilities.findActivity(ApplicationLoader.applicationContext);
+        Activity _activity = currentActivity();
         if (_activity == null) return;
         final Activity activity = _activity;
 
@@ -53,32 +66,6 @@ public class PermissionRequest {
                 if (whenDone != null) whenDone.run(true);
                 return;
             }
-            boolean needsPermissionRationale = false;
-            for (String permission : checkPermissions) {
-                if (!activity.shouldShowRequestPermissionRationale(permission)) {
-                    needsPermissionRationale = true;
-                    break;
-                }
-            }
-            if (needsPermissionRationale) {
-                new AlertDialog.Builder(activity, null)
-                    .setTopAnimation(iconResId, AlertsCreator.PERMISSIONS_REQUEST_TOP_ICON_SIZE, false, Theme.getColor(Theme.key_dialogTopBackground)).setTopBackgroundColorKey(Theme.key_dialogTopBackground, null)
-                    .setMessage(AndroidUtilities.replaceTags(LocaleController.getString(stringResId)))
-                    .setPositiveButton(LocaleController.getString(R.string.PermissionOpenSettings), (dialogInterface, i) -> {
-                        try {
-                            Intent intent = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-                            intent.setData(Uri.parse("package:" + ApplicationLoader.applicationContext.getPackageName()));
-                            activity.startActivity(intent);
-                        } catch (Exception e) {
-                            FileLog.e(e);
-                        }
-                    })
-                    .setNegativeButton(LocaleController.getString(R.string.ContactsPermissionAlertNotNow), null)
-                    .create()
-                    .show();
-                if (whenDone != null) whenDone.run(false);
-                return;
-            }
             requestPermissions(requestPermissions, ids -> {
                 boolean now_granted = false;
                 for (String permission : requestPermissions) {
@@ -87,6 +74,7 @@ public class PermissionRequest {
                         break;
                     }
                 }
+                if (!now_granted) openSettingsIfBlocked(activity, requestPermissions);
                 if (whenDone != null) whenDone.run(now_granted);
             });
         } else {
@@ -99,8 +87,7 @@ public class PermissionRequest {
     }
 
     public static void ensureAllPermissions(int iconResId, int stringResId, String[] checkPermissions, String[] requestPermissions, Utilities.Callback<Boolean> whenDone) {
-        Activity _activity = LaunchActivity.instance;
-        if (_activity == null) _activity = AndroidUtilities.findActivity(ApplicationLoader.applicationContext);
+        Activity _activity = currentActivity();
         if (_activity == null) return;
         final Activity activity = _activity;
 
@@ -116,32 +103,6 @@ public class PermissionRequest {
                 if (whenDone != null) whenDone.run(true);
                 return;
             }
-            boolean needsPermissionRationale = false;
-            for (String permission : checkPermissions) {
-                if (activity.shouldShowRequestPermissionRationale(permission)) {
-                    needsPermissionRationale = true;
-                    break;
-                }
-            }
-            if (needsPermissionRationale) {
-                new AlertDialog.Builder(activity, null)
-                        .setTopAnimation(iconResId, AlertsCreator.PERMISSIONS_REQUEST_TOP_ICON_SIZE, false, Theme.getColor(Theme.key_dialogTopBackground)).setTopBackgroundColorKey(Theme.key_dialogTopBackground, null)
-                        .setMessage(AndroidUtilities.replaceTags(LocaleController.getString(stringResId)))
-                        .setPositiveButton(LocaleController.getString(R.string.PermissionOpenSettings), (dialogInterface, i) -> {
-                            try {
-                                Intent intent = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-                                intent.setData(Uri.parse("package:" + ApplicationLoader.applicationContext.getPackageName()));
-                                activity.startActivity(intent);
-                            } catch (Exception e) {
-                                FileLog.e(e);
-                            }
-                        })
-                        .setNegativeButton(LocaleController.getString(R.string.ContactsPermissionAlertNotNow), null)
-                        .create()
-                        .show();
-                if (whenDone != null) whenDone.run(false);
-                return;
-            }
             requestPermissions(requestPermissions, ids -> {
                 boolean now_granted = true;
                 for (String permission : requestPermissions) {
@@ -150,6 +111,7 @@ public class PermissionRequest {
                         break;
                     }
                 }
+                if (!now_granted) openSettingsIfBlocked(activity, requestPermissions);
                 if (whenDone != null) whenDone.run(now_granted);
             });
         } else {
@@ -164,8 +126,7 @@ public class PermissionRequest {
     }
 
     public static void requestPermissions(String[] permissions, Utilities.Callback<int[]> whenDone) {
-        Activity _activity = LaunchActivity.instance;
-        if (_activity == null) _activity = AndroidUtilities.findActivity(ApplicationLoader.applicationContext);
+        Activity _activity = currentActivity();
         if (_activity == null) return;
         final Activity activity = _activity;
 
@@ -200,9 +161,8 @@ public class PermissionRequest {
     }
 
     public static boolean hasPermission(String permission) {
-        Activity _activity = LaunchActivity.instance;
-        if (_activity == null) _activity = AndroidUtilities.findActivity(ApplicationLoader.applicationContext);
-        if (_activity == null) return false;
+        Activity _activity = currentActivity();
+        if (_activity == null) return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || ApplicationLoader.applicationContext.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
         final Activity activity = _activity;
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -213,8 +173,7 @@ public class PermissionRequest {
     }
 
     public static boolean canAskPermission(String permission) {
-        Activity _activity = LaunchActivity.instance;
-        if (_activity == null) _activity = AndroidUtilities.findActivity(ApplicationLoader.applicationContext);
+        Activity _activity = currentActivity();
         if (_activity == null) return false;
         final Activity activity = _activity;
 
@@ -225,14 +184,81 @@ public class PermissionRequest {
         }
     }
 
-    public static void showPermissionSettings(String permission) {
-        Activity _activity = LaunchActivity.instance;
-        if (_activity == null) _activity = AndroidUtilities.findActivity(ApplicationLoader.applicationContext);
-        if (_activity == null) return;
-        final Activity activity = _activity;
+    private static final int REFUSED_ONCE = 1, REFUSED_TWICE = 2;
+    private static final long SHORTEST_ANSWER = 700, LONGEST_REFUSAL = 3000;
+    private static final HashSet<String> blocked = new HashSet<>();
 
+    /** Every activity calls this with every answer, before handling it. */
+    public static void onAnswer(Activity activity, String[] permissions) {
+        blocked.clear();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+        for (String permission : permissions) {
+            if (activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
+                MessagesController.getGlobalMainSettings().edit().remove("refused_" + permission).apply();
+            } else if (refusedWithoutPrompt(activity, permission)) {
+                blocked.add(permission);
+            }
+        }
+    }
+
+    /**
+     * After two refusals the system no longer shows its prompt and refuses by itself. If the permission was
+     * turned off in the settings instead, only the speed of the answer tells.
+     */
+    @RequiresApi(Build.VERSION_CODES.M)
+    private static boolean refusedWithoutPrompt(Activity activity, String permission) {
+        final SharedPreferences preferences = MessagesController.getGlobalMainSettings();
+        final String key = "refused_" + permission;
+        if (activity.shouldShowRequestPermissionRationale(permission)) {
+            preferences.edit().putInt(key, REFUSED_ONCE).apply();
+            return false;
+        }
+        final int state = preferences.getInt(key, 0);
+        final boolean withoutPrompt = ForegroundDetector.getInstance().getPausedTime() < (state == REFUSED_TWICE ? LONGEST_REFUSAL : SHORTEST_ANSWER);
+        if (withoutPrompt || state == REFUSED_ONCE) {
+            preferences.edit().putInt(key, REFUSED_TWICE).apply();
+        }
+        return withoutPrompt;
+    }
+
+    /** Call with a refusal. A prompt that the user declined is left at that. The location gets an explanation first. */
+    public static void openSettingsIfBlocked(Activity activity, String... permissions) {
+        for (String permission : permissions) {
+            if (blocked.contains(permission)) {
+                blocked.clear();
+                if (Manifest.permission.ACCESS_COARSE_LOCATION.equals(permission) || Manifest.permission.ACCESS_FINE_LOCATION.equals(permission)) {
+                    AlertsCreator.createLocationRequiredDialog(activity, true).show();
+                } else {
+                    showPermissionSettings(activity, permission);
+                }
+                return;
+            }
+        }
+    }
+
+    /** For a tap on something that needs the location. */
+    public static void requestLocation() {
+        final Activity activity = currentActivity();
+        requestPermissions(new String[] { Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION }, results -> {
+            final boolean granted = hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION);
+            NotificationCenter.getGlobalInstance().postNotificationName(granted ? NotificationCenter.locationPermissionGranted : NotificationCenter.locationPermissionDenied);
+            openSettingsIfBlocked(activity, Manifest.permission.ACCESS_COARSE_LOCATION);
+        });
+    }
+
+    public static void showPermissionSettings(String permission) {
+        Activity _activity = currentActivity();
+        if (_activity == null) return;
+        showPermissionSettings(_activity, permission);
+    }
+
+    private static void showPermissionSettings(Activity activity, String permission) {
+        // the page of a single permission opens only for system apps
         final Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
         intent.setData(Uri.parse("package:" + ApplicationLoader.applicationContext.getPackageName()));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && Manifest.permission.POST_NOTIFICATIONS.equals(permission)) {
+            intent.setAction(Settings.ACTION_APP_NOTIFICATION_SETTINGS).setData(null).putExtra(Settings.EXTRA_APP_PACKAGE, ApplicationLoader.applicationContext.getPackageName());
+        }
         try {
             activity.startActivity(intent);
         } catch (Exception x) {

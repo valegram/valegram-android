@@ -6282,17 +6282,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             dialogsHintCellVisible = true;
             dialogsHintCell.clear();
             dialogsHintCell.setOnClickListener(v -> {
-                final long requestTime = System.currentTimeMillis();
-                PermissionRequest.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, results -> {
-                    if (results.length == 0) {
-                        return;
-                    }
-                    if (results[0] == PackageManager.PERMISSION_GRANTED) {
+                PermissionRequest.requestPermission(Manifest.permission.POST_NOTIFICATIONS, granted -> {
+                    if (granted) {
                         getNotificationsController().showNotifications();
                         hideNotificationsHint();
-                    } else if (System.currentTimeMillis() - requestTime < 1000 && !PermissionRequest.canAskPermission(Manifest.permission.POST_NOTIFICATIONS)) {
-                        // too fast for an answer: the system no longer shows its prompt
-                        PermissionRequest.showPermissionSettings(Manifest.permission.POST_NOTIFICATIONS);
+                    } else {
+                        PermissionRequest.openSettingsIfBlocked(getParentActivity(), Manifest.permission.POST_NOTIFICATIONS);
                     }
                 });
             });

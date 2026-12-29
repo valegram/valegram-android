@@ -714,7 +714,10 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             if (checkPermissions(permissions)) {
                 callback.accept(true);
             } else {
-                onPermissionsRequestResultCallback = ()-> callback.accept(checkPermissions(permissions));
+                onPermissionsRequestResultCallback = ()-> {
+                    org.telegram.ui.Components.PermissionRequest.openSettingsIfBlocked(parentActivity, permissions);
+                    callback.accept(checkPermissions(permissions));
+                };
 
                 if (parentActivity != null) {
                     parentActivity.requestPermissions(permissions, REQUEST_CODE_WEB_PERMISSION);
@@ -1687,6 +1690,10 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                                         if (grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                                             openQrScanActivity();
                                         } else {
+                                            hasQRPending = false;
+                                            if (System.currentTimeMillis() - lastClickMs < 10_000) {
+                                                org.telegram.ui.Components.PermissionRequest.openSettingsIfBlocked(parentActivity, Manifest.permission.CAMERA);
+                                            }
                                             notifyEvent(requestContext, "scan_qr_popup_closed", new JSONObject());
                                         }
                                     }

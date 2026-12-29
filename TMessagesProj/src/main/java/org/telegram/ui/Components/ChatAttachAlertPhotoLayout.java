@@ -1680,7 +1680,10 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     private void requestGalleryPermission() {
         if (parentAlert.baseFragment == null) {
             // opened over a story: no fragment gets the answer
-            PermissionRequest.requestPermissions(Build.VERSION.SDK_INT >= 33 ? new String[]{Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_IMAGES} : new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, results -> checkStorage());
+            PermissionRequest.requestPermissions(Build.VERSION.SDK_INT >= 33 ? new String[]{Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_IMAGES} : new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, results -> {
+                PermissionRequest.openSettingsIfBlocked(LaunchActivity.instance, Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_EXTERNAL_STORAGE);
+                checkStorage();
+            });
             return;
         }
         try {
@@ -1697,7 +1700,10 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             if (PermissionRequest.hasPermission(Manifest.permission.CAMERA)) {
                 openCameraByClick();
             } else {
-                PermissionRequest.requestPermission(Manifest.permission.CAMERA, this::checkCamera);
+                PermissionRequest.requestPermission(Manifest.permission.CAMERA, granted -> {
+                    PermissionRequest.openSettingsIfBlocked(LaunchActivity.instance, Manifest.permission.CAMERA);
+                    checkCamera(granted);
+                });
             }
             return;
         }

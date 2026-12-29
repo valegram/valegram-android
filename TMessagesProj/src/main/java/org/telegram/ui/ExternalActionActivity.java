@@ -46,6 +46,7 @@ import org.telegram.ui.Components.ActivityWindowEmptyBackgroundDrawable;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.PasscodeView;
+import org.telegram.ui.Components.PermissionRequest;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
 
 import java.util.ArrayList;
@@ -503,6 +504,15 @@ public class ExternalActionActivity extends Activity implements INavigationLayou
                 }
             }
         });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        PermissionRequest.onAnswer(this, permissions);
+        if (!actionBarLayout.getFragmentStack().isEmpty()) {
+            actionBarLayout.getFragmentStack().get(actionBarLayout.getFragmentStack().size() - 1).onRequestPermissionsResultFragment(requestCode, permissions, grantResults);
+        }
     }
 
     @Override

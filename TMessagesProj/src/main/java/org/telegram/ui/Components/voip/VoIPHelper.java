@@ -55,6 +55,7 @@ import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.JoinCallAlert;
 import org.telegram.ui.Components.JoinCallByUrlAlert;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.PermissionRequest;
 import org.telegram.ui.GroupCallActivity;
 import org.telegram.ui.LaunchActivity;
 
@@ -416,24 +417,9 @@ public class VoIPHelper {
 
 	@TargetApi(Build.VERSION_CODES.M)
 	public static void permissionDenied(final Activity activity, final Runnable onFinish, int code) {
-		boolean mergedRequest = code == 102;
-		if (!activity.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) || mergedRequest && !activity.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) {
-			AlertDialog.Builder dlg = new AlertDialog.Builder(activity)
-					.setMessage(AndroidUtilities.replaceTags(mergedRequest ? LocaleController.getString(R.string.VoipNeedMicCameraPermissionWithHint) : LocaleController.getString(R.string.VoipNeedMicPermissionWithHint)))
-					.setPositiveButton(LocaleController.getString(R.string.Settings), (dialog, which) -> {
-						Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-						Uri uri = Uri.fromParts("package", activity.getPackageName(), null);
-						intent.setData(uri);
-						activity.startActivity(intent);
-					})
-					.setNegativeButton(LocaleController.getString(R.string.ContactsPermissionAlertNotNow), null)
-					.setOnDismissListener(dialog -> {
-						if (onFinish != null)
-							onFinish.run();
-					})
-					.setTopAnimation(mergedRequest ? R.raw.permission_request_camera : R.raw.permission_request_microphone, AlertsCreator.PERMISSIONS_REQUEST_TOP_ICON_SIZE, false, Theme.getColor(Theme.key_dialogTopBackground)).setTopBackgroundColorKey(Theme.key_dialogTopBackground, null);
-
-			dlg.show();
+		PermissionRequest.openSettingsIfBlocked(activity, code == 102 ? new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA} : new String[]{Manifest.permission.RECORD_AUDIO});
+		if (onFinish != null) {
+			onFinish.run();
 		}
 	}
 

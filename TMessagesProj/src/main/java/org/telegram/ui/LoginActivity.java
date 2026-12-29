@@ -2569,7 +2569,6 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     syncContacts = !syncContacts;
                     cell.setChecked(syncContacts, true);
                     if (syncContacts && !ContactsController.hasContactsPermission()) {
-                        final long requestTime = System.currentTimeMillis();
                         PermissionRequest.requestPermission(Manifest.permission.READ_CONTACTS, granted -> {
                             if (granted) {
                                 BulletinFactory.of(slideViewsContainer, null).createSimpleBulletin(R.raw.contacts_sync_on, getString("SyncContactsOn", R.string.SyncContactsOn)).show();
@@ -2577,9 +2576,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                             }
                             syncContacts = false;
                             cell.setChecked(false, true);
-                            if (System.currentTimeMillis() - requestTime < 1000 && !PermissionRequest.canAskPermission(Manifest.permission.READ_CONTACTS)) {
-                                PermissionRequest.showPermissionSettings(Manifest.permission.READ_CONTACTS);
-                            }
+                            PermissionRequest.openSettingsIfBlocked(getParentActivity(), Manifest.permission.READ_CONTACTS);
                         });
                     } else if (syncContacts) {
                         BulletinFactory.of(slideViewsContainer, null).createSimpleBulletin(R.raw.contacts_sync_on, getString("SyncContactsOn", R.string.SyncContactsOn)).show();
@@ -3418,15 +3415,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 .setTitle(getString(R.string.SimBindPermissionTitle))
                 .setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.SimLoginPermission, number)))
                 .setPositiveButton(getString(R.string.SimBindPermissionAllow), (d, w) -> {
-                    simPermissionCouldAsk = activity.shouldShowRequestPermissionRationale(SimBindController.numberPermission());
                     final LinkedHashSet<String> permissions = new LinkedHashSet<>(Arrays.asList(Manifest.permission.READ_PHONE_STATE, SimBindController.numberPermission()));
                     activity.requestPermissions(permissions.toArray(new String[0]), REQUEST_CODE_LOGIN_SIM);
                 })
                 .setNegativeButton(getString(R.string.Cancel), null)
                 .create());
         }
-
-        private boolean simPermissionCouldAsk;
 
         private void onSimPermissionResult() {
             final Activity activity = getParentActivity();
@@ -3436,13 +3430,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             if (SimBindController.hasNumberPermission()) {
                 confirmedNumber = true;
                 onNextPressed(null);
-            } else if (!simPermissionCouldAsk && !activity.shouldShowRequestPermissionRationale(SimBindController.numberPermission())) {
-                // denied for good: the system doesn't ask again
-                try {
-                    activity.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ApplicationLoader.applicationContext.getPackageName())));
-                } catch (Exception e) {
-                    FileLog.e(e);
-                }
+            } else {
+                PermissionRequest.openSettingsIfBlocked(activity, SimBindController.numberPermission());
             }
         }
 

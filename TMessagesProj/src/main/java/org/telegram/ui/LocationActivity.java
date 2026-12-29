@@ -119,6 +119,7 @@ import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.MapGlassSnapshot;
 import org.telegram.ui.Components.MapPlaceholderDrawable;
+import org.telegram.ui.Components.PermissionRequest;
 import org.telegram.ui.Components.ProximitySheet;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
@@ -2193,41 +2194,9 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
         if (Build.VERSION.SDK_INT < 23 || activity == null || activity.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
             return false;
         }
-        if (checkPermission) {
-            checkPermission = false;
-            activity.requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION}, 2);
-        } else {
-            showPermissionAlert(false);
-        }
+        checkPermission = false;
+        PermissionRequest.requestLocation();
         return true;
-    }
-
-    private void showPermissionAlert(boolean byButton) {
-        if (getParentActivity() == null) {
-            return;
-        }
-        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
-        builder.setTopAnimation(R.raw.permission_request_location, AlertsCreator.PERMISSIONS_REQUEST_TOP_ICON_SIZE, false, getThemedColor(Theme.key_dialogTopBackground));
-        builder.setTopBackgroundColorKey(Theme.key_dialogTopBackground, getResourceProvider());
-        if (byButton) {
-            builder.setMessage(AndroidUtilities.replaceTags(getString(R.string.PermissionNoLocationNavigation)));
-        } else {
-            builder.setMessage(AndroidUtilities.replaceTags(getString(R.string.PermissionNoLocationFriends)));
-        }
-        builder.setNegativeButton(getString(R.string.PermissionOpenSettings), (dialog, which) -> {
-            if (getParentActivity() == null) {
-                return;
-            }
-            try {
-                Intent intent = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-                intent.setData(Uri.parse("package:" + ApplicationLoader.applicationContext.getPackageName()));
-                getParentActivity().startActivity(intent);
-            } catch (Exception e) {
-                FileLog.e(e);
-            }
-        });
-        builder.setPositiveButton(getString(R.string.OK), null);
-        showDialog(builder.create());
     }
 
     @Override

@@ -132,6 +132,7 @@ public class BotLocation {
                                     someGranted = true;
                                 }
                             }
+                            PermissionRequest.openSettingsIfBlocked(activity, Manifest.permission.ACCESS_COARSE_LOCATION);
                             this.requested = someGranted;
                             this.granted = someGranted;
                             this.save();
@@ -231,7 +232,7 @@ public class BotLocation {
     }
 
     private boolean needToOpenSettings() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false;
+        if (true || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false;
         final Activity activity = getActivity();
         if (activity == null) return false;
         return (
@@ -282,6 +283,7 @@ public class BotLocation {
                                     someGranted = true;
                                 }
                             }
+                            PermissionRequest.openSettingsIfBlocked(activity, Manifest.permission.ACCESS_COARSE_LOCATION);
                             this.requested = true;
                             this.granted = true;
                             this.save();

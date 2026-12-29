@@ -20127,6 +20127,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (pendingLocationButton != null) {
                 if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                     SendMessagesHelper.getInstance(currentAccount).sendCurrentLocation(pendingMessageObject, pendingLocationButton);
+                } else {
+                    PermissionRequest.openSettingsIfBlocked(parentActivity, permissions);
                 }
                 pendingLocationButton = null;
                 pendingMessageObject = null;

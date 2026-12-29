@@ -35,6 +35,13 @@ public class ForegroundDetector implements Application.ActivityLifecycleCallback
     private static ForegroundDetector Instance = null;
     private final ArrayList<WeakReference<Activity>> resumedActivities = new ArrayList<>();
 
+    private long pausedAt;
+
+    /** How long the current screen has been paused, for example by a system prompt over it. */
+    public long getPausedTime() {
+        return pausedAt == 0 ? 0 : SystemClock.elapsedRealtime() - pausedAt;
+    }
+
     public static ForegroundDetector getInstance() {
         return Instance;
     }
@@ -138,11 +145,13 @@ public class ForegroundDetector implements Application.ActivityLifecycleCallback
     public void onActivityResumed(Activity activity) {
         removeActivity(activity);
         resumedActivities.add(new WeakReference<>(activity));
+        pausedAt = 0;
     }
 
     @Override
     public void onActivityPaused(Activity activity) {
         removeActivity(activity);
+        pausedAt = SystemClock.elapsedRealtime();
     }
 
     @Override
