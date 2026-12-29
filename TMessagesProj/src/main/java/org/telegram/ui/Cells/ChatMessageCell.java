@@ -3908,6 +3908,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return false;
     }
 
+    private boolean canSummarize(MessageObject messageObject) {
+        return MessagesController.getInstance(currentAccount).getTranslateController().canSummarize(messageObject);
+    }
+
     private boolean checkSummaryTouchEvent(MotionEvent event) {
         if (!drawSummaryReply || summaryTitle == null || summaryBounce == null || delegate == null) return false;
         float x = getEventX(event);
@@ -6912,6 +6916,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 lastPostAuthor != messageObject.messageOwner.post_author ||
                 wasPinned != isPinned ||
                 keptDeleted != messageObject.isKeptDeleted() ||
+                drawSummarizeButton && !canSummarize(messageObject) ||
                 newReply != lastReplyMessage ||
                 messageObject.translated != lastTranslated;
         boolean groupChanged = groupedMessages != currentMessagesGroup;
@@ -7118,7 +7123,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     drawSideButton = 2;
                 }
             }
-            drawSummarizeButton = TranslateController.isSummarizable(messageObject);
+            drawSummarizeButton = canSummarize(messageObject);
             if (isCompactMode()) {
                 // no share/go-to side buttons in compact mode; comments and sponsored actions have no other entry point
                 if (drawSideButton == 1 || drawSideButton == 2) {

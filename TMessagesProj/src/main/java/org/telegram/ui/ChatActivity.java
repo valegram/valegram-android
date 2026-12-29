@@ -26233,6 +26233,9 @@ public class ChatActivity extends BaseFragment implements
                 return;
             }
             updateMessageTranslation(messageObject, summary);
+            if (summary) {
+                updateVisibleRows();
+            }
             if (args.length > 2 && (boolean) args[2]) {
                 checkTranslation(true);
             }
