@@ -107,7 +107,7 @@ public class CameraSession {
         }
     }
 
-    private void updateCameraInfo() {
+    private synchronized void updateCameraInfo() {
         if (infoCameraId != cameraInfo.getCameraId()) {
             Camera.getCameraInfo(infoCameraId = cameraInfo.getCameraId(), this.info);
         }
