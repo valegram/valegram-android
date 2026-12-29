@@ -5,6 +5,7 @@ import static org.telegram.messenger.LocaleController.getString;
 import android.content.Context;
 import android.content.res.Resources;
 import android.icu.text.Collator;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.LongSparseArray;
 import android.util.Pair;
@@ -134,6 +135,18 @@ public class TranslateController extends BaseController {
 
     public void setChatTranslateEnabled(boolean enable) {
         messagesController.getMainSettings().edit().putBoolean("translate_chat_button", chatTranslateEnabled = enable).apply();
+    }
+
+    private static final long SUMMARY_LIMIT_TIME = 24 * 60 * 60 * 1000L;
+    private long summaryLimitedAt;
+
+    /** The server says that the free summaries ran out only by refusing one, and not for how long. */
+    public boolean canSummarize(MessageObject messageObject) {
+        return isSummarizable(messageObject) && (
+            summaryLimitedAt == 0 || SystemClock.elapsedRealtime() - summaryLimitedAt > SUMMARY_LIMIT_TIME ||
+            UserConfig.getInstance(currentAccount).isPremium() ||
+            (isTranslatingDialog(messageObject.getDialogId()) ? messageObject.messageOwner.translatedSummaryText : messageObject.messageOwner.summaryText) != null
+        );
     }
 
     public static boolean isSummarizable(MessageObject messageObject) {
@@ -1089,8 +1102,9 @@ public class TranslateController extends BaseController {
                 callback.run(res);
             } else if (err != null) {
                 if ("SUMMARY_FLOOD_PREMIUM".equalsIgnoreCase(err.text)) {
+                    summaryLimitedAt = SystemClock.elapsedRealtime();
                     final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
-                    if (lastFragment != null) {
+                    if (false && lastFragment != null) {
                         BulletinFactory.of(lastFragment)
                             .createSimpleBulletin(R.raw.star_premium_2, getString(R.string.SummaryLimit), getString(R.string.SummaryLimitUpgrade), () -> {
                                 lastFragment.presentFragment(new PremiumPreviewFragment("summarize_limit"));
