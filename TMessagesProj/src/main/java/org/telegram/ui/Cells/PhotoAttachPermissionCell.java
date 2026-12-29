@@ -28,6 +28,8 @@ import org.telegram.ui.Components.LayoutHelper;
 public class PhotoAttachPermissionCell extends FrameLayout {
 
     private final Theme.ResourcesProvider resourcesProvider;
+    public static final int TYPE_CAMERA = 2;
+
     private ImageView imageView;
     private ImageView imageView2;
     private TextView textView;
@@ -61,6 +63,10 @@ public class PhotoAttachPermissionCell extends FrameLayout {
         itemSize = size;
     }
 
+    public void setIconColor(int key) {
+        ThemeBind.colorFilter(imageView, key, resourcesProvider, PorterDuff.Mode.MULTIPLY);
+    }
+
     public void setType(int type) {
         if (type == 0) {
             imageView.setImageResource(R.drawable.permissions_camera1);
@@ -69,6 +75,13 @@ public class PhotoAttachPermissionCell extends FrameLayout {
 
             imageView.setLayoutParams(LayoutHelper.createFrame(44, 44, Gravity.CENTER, 5, 0, 0, 27));
             imageView2.setLayoutParams(LayoutHelper.createFrame(44, 44, Gravity.CENTER, 5, 0, 0, 27));
+        } else if (type == TYPE_CAMERA) {
+            imageView.setImageResource(R.drawable.outline_attach_camera_24);
+            imageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            textView.setText(LocaleController.getString(R.string.VoipCamera));
+
+            imageView.setLayoutParams(LayoutHelper.createFrame(32, 32, Gravity.CENTER, 0, 0, 0, 9));
+            textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 5, 16, 5, 0));
         } else {
             imageView.setImageResource(R.drawable.permissions_gallery1);
             imageView2.setImageResource(R.drawable.permissions_gallery2);

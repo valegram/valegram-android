@@ -9,28 +9,14 @@
 package org.telegram.ui.Cells;
 
 import android.content.Context;
-import android.view.View;
 
-import org.telegram.messenger.AndroidUtilities;
-import org.telegram.ui.Components.ChatAttachAlertPhotoLayout;
+import org.telegram.ui.ActionBar.Theme;
 
-public class PhotoAttachCameraCell extends View {
-    private int itemSize;
+public class PhotoAttachCameraCell extends PhotoAttachPermissionCell {
 
-    public PhotoAttachCameraCell(Context context) {
-        super(context);
+    public PhotoAttachCameraCell(Context context, Theme.ResourcesProvider resourcesProvider) {
+        super(context, resourcesProvider);
         setFocusable(true);
-        itemSize = AndroidUtilities.dp(0);
-    }
-
-    @Override
-    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        super.onMeasure(
-            MeasureSpec.makeMeasureSpec(itemSize + AndroidUtilities.dp(ChatAttachAlertPhotoLayout.GAP), MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(itemSize + AndroidUtilities.dp(ChatAttachAlertPhotoLayout.GAP), MeasureSpec.EXACTLY));
-    }
-
-    public void setItemSize(int size) {
-        itemSize = size;
+        setType(TYPE_CAMERA);
     }
 }
