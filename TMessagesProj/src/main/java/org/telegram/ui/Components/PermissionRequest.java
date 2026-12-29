@@ -221,6 +221,11 @@ public class PermissionRequest {
         return withoutPrompt;
     }
 
+    /** Whether the system gave its last answer without a prompt. */
+    public static boolean isBlocked(String permission) {
+        return blocked.contains(permission);
+    }
+
     /** Call with a refusal. A prompt that the user declined is left at that. The location gets an explanation first. */
     public static void openSettingsIfBlocked(Activity activity, String... permissions) {
         for (String permission : permissions) {

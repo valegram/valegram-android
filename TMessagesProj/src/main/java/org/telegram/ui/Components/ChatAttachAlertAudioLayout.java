@@ -12,10 +12,13 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.content.Context;
 import android.database.Cursor;
 import android.graphics.Bitmap;
+import android.os.Build;
 import android.provider.MediaStore;
 import android.text.Editable;
 import android.text.TextUtils;
@@ -47,6 +50,7 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
+import org.telegram.ui.BasePermissionsActivity;
 import org.telegram.ui.Cells.SharedAudioCell;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
@@ -283,6 +287,7 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
     private int LOAD_MORE_SEARCH_CHATS = 1;
     private int LOAD_MORE_SEARCH_GLOBAL = 2;
     private int LOAD_MORE_SEARCH_PROFILE = 3;
+    private static final int SHOW_LOCAL_MUSIC = 4;
 
     private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.add(UItem.asSpace(-100, dp(1)));
@@ -297,6 +302,9 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
                         .setChecked(selectedAudios.contains(audioEntry))
                         .setId(-1)
                 );
+            }
+            if (localMusicHidden) {
+                items.add(UItem.asButton(SHOW_LOCAL_MUSIC, R.drawable.files_music, getString(R.string.AudioSearchLocalShow)).accent());
             }
             if (loadingAudio) {
                 items.add(UItem.asFlicker(11, FlickerLoadingView.AUDIO_TYPE));
@@ -490,6 +498,15 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
             return;
         } else if (item != null && item.id == LOAD_MORE_SEARCH_GLOBAL) {
             searchGlobal();
+            return;
+        } else if (item != null && item.id == SHOW_LOCAL_MUSIC) {
+            PermissionRequest.requestPermission(LOCAL_MUSIC_PERMISSION, granted -> {
+                final Activity activity = AndroidUtilities.findActivity(getContext());
+                if (PermissionRequest.isBlocked(LOCAL_MUSIC_PERMISSION) && activity instanceof BasePermissionsActivity) {
+                    ((BasePermissionsActivity) activity).createPermissionErrorAlert(R.raw.permission_request_folder, getString(R.string.PermissionStorageWithHint)).show();
+                }
+                showLocalMusicIfAllowed();
+            });
             return;
         }
         if (!(view instanceof SharedAudioCell)) {
@@ -724,8 +741,24 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
         delegate = audioSelectDelegate;
     }
 
+    private static final String LOCAL_MUSIC_PERMISSION = Build.VERSION.SDK_INT >= 33 ? Manifest.permission.READ_MEDIA_AUDIO : Manifest.permission.READ_EXTERNAL_STORAGE;
+    private boolean localMusicHidden;
+
+    @Override
+    public void onWindowFocusChanged(boolean hasWindowFocus) {
+        super.onWindowFocusChanged(hasWindowFocus);
+        showLocalMusicIfAllowed();
+    }
+
+    private void showLocalMusicIfAllowed() {
+        if (localMusicHidden && PermissionRequest.hasPermission(LOCAL_MUSIC_PERMISSION)) {
+            loadAudio();
+        }
+    }
+
     private void loadAudio() {
         loadingAudio = true;
+        localMusicHidden = !PermissionRequest.hasPermission(LOCAL_MUSIC_PERMISSION);
         Utilities.globalQueue.postRunnable(() -> {
             String[] projection = {
                     MediaStore.Audio.Media._ID,

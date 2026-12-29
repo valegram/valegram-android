@@ -2727,15 +2727,6 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                     if (!musicEnabled && checkCanRemoveRestrictionsByBoosts()) {
                         return;
                     }
-                    if (Build.VERSION.SDK_INT >= 33) {
-                        if (activity.checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                            activity.requestPermissions(new String[]{Manifest.permission.READ_MEDIA_AUDIO}, BasePermissionsActivity.REQUEST_CODE_EXTERNAL_STORAGE);
-                            return;
-                        }
-                    } else if (Build.VERSION.SDK_INT >= 23 && activity.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-                        AndroidUtilities.findActivity(getContext()).requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, BasePermissionsActivity.REQUEST_CODE_EXTERNAL_STORAGE);
-                        return;
-                    }
                     openAudioLayout(true);
                 } else if (num == 4) {
                     if (!documentsEnabled && checkCanRemoveRestrictionsByBoosts()) {
@@ -2750,12 +2741,6 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                 } else if (num == 5) {
                     if (!plainTextEnabled && checkCanRemoveRestrictionsByBoosts()) {
                         return;
-                    }
-                    if (Build.VERSION.SDK_INT >= 23 && plainTextEnabled) {
-                        if (getContext().checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-                            AndroidUtilities.findActivity(getContext()).requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, BasePermissionsActivity.REQUEST_CODE_ATTACH_CONTACT);
-                            return;
-                        }
                     }
                     openContactsLayout();
                 } else if (num == 6) {
@@ -4454,18 +4439,6 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         if (layoutType == LAYOUT_TYPE_MUSIC) {
             if (!musicEnabled && checkCanRemoveRestrictionsByBoosts()) {
                 return;
-            }
-            final Activity activity = baseFragment != null ? baseFragment.getParentActivity() : null;
-            if (activity != null) {
-                if (Build.VERSION.SDK_INT >= 33) {
-                    if (activity.checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                        activity.requestPermissions(new String[]{Manifest.permission.READ_MEDIA_AUDIO}, BasePermissionsActivity.REQUEST_CODE_EXTERNAL_STORAGE);
-                        return;
-                    }
-                } else if (Build.VERSION.SDK_INT >= 23 && activity.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-                    activity.requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, BasePermissionsActivity.REQUEST_CODE_EXTERNAL_STORAGE);
-                    return;
-                }
             }
             openAudioLayout(true);
         } else if (layoutType == LAYOUT_TYPE_LOCATION) {
