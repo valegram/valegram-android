@@ -116,7 +116,7 @@ public class BasePermissionsActivity extends FragmentActivity {
         return true;
     }
 
-    protected AlertDialog createPermissionErrorAlert(@RawRes int animationId, String message) {
+    public AlertDialog createPermissionErrorAlert(@RawRes int animationId, String message) {
         return new AlertDialog.Builder(this)
                 .setTopAnimation(animationId, AlertsCreator.PERMISSIONS_REQUEST_TOP_ICON_SIZE, false, Theme.getColor(Theme.key_dialogTopBackground)).setTopBackgroundColorKey(Theme.key_dialogTopBackground, null)
                 .setMessage(AndroidUtilities.replaceTags(message))

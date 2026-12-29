@@ -10764,6 +10764,7 @@
     <string name="StoryMusicLocalMusic">Local Music</string>
     <string name="StoryMusicGlobalMusic">Global search</string>
     <string name="AudioSearchLocal">Local Music</string>
+    <string name="AudioSearchLocalShow">Show Music from This Device</string>
     <string name="AudioSearchChats">Shared Music</string>
     <string name="AudioSearchProfile">Profile Music</string>
     <string name="AudioSearchGlobal">Global Search</string>
