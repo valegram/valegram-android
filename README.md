@@ -14,7 +14,7 @@ A bullshit-free Telegram fork: secure, reproducible, invisible to Telegram serve
 - Messages and chats deleted by others, by a timer or in a secret chat stay on your device, still unread until you read them, and Telegram is never asked about them again (Chat Settings, Keep Deleted Messages)
 - Stories hidden by default: no stories row and no rings around avatars (Chat Settings, Hide Stories)
 
-**[Download Valegram for Android](https://git.valegram.org/valegram/valegram-android/releases/latest)** · **[See fork's commits](https://git.valegram.org/valegram/valegram-android/compare/upstream...master)**
+**[Download Valegram for Android](https://git.valegram.org/valegram/valegram-android/releases/latest)** · **[See fork's commits](https://git.valegram.org/valegram/valegram-android/compare/upstream...main)**
 
 > [!IMPORTANT]
 > Valegram uses the upstream Telegram Android code and **official api\_id and api\_hash**. Valegram spoofs client checks where possible and falls back to emulating a de-Googled Android phone where not possible. Still, **beware that Telegram might randomly ban your account** simply over Durov's childish kicks, as it so often does for plenty of other ambiguous reasons. If that bothers you, migrate to [Telement](https://git.hloth.dev/telement/telement-desktop), which also doesn't leak your non-e2ee messages to the Russian FSB[\[1\]](https://istories.media/stories/2025/06/10/kak-telegram-svyazan-s-fsb/)[\[2\]](https://rys.io/en/179.html)[\[3\]](https://t.me/vchk_ogpu/588).
