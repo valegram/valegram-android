@@ -114,6 +114,12 @@ public final class DeletedArchive {
         return kind != null && (kind & MEDIA_ONLY) == 0;
     }
 
+    /** A message marked as deleted on its own, not only because its chat was lost. */
+    public boolean isDeletedForGood(long dialogId, int messageId) {
+        Integer kind = kindOf(dialogId, messageId);
+        return kind != null && (kind & MEDIA_ONLY) == 0 && !mayStillExist(dialogId, messageId);
+    }
+
     public boolean isDeletedInBox(int messageId) {
         return boxIds.contains(messageId);
     }

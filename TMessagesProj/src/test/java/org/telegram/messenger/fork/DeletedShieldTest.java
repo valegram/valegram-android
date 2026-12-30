@@ -721,6 +721,23 @@ public class DeletedShieldTest {
     }
 
     @Test
+    public void onlyAMessageDeletedOnItsOwnIsDeletedForGood() {
+        archive.add(CHANNEL, false, 1);
+        archive.add(CHANNEL, true, 2);
+        archive.add(CHANNEL, DeletedArchive.WITH_CHAT | DeletedArchive.DELETED_WHILE_LOST, 3);
+        archive.add(CHANNEL, DeletedArchive.WITH_CHAT, 4);
+        archive.add(CHANNEL, DeletedArchive.MEDIA_ONLY, 5);
+        archive.markChatGone(CHANNEL);
+        ArrayList<Integer> deleted = new ArrayList<>();
+        for (int id = 1; id <= 6; id++) {
+            if (archive.isDeletedForGood(CHANNEL, id)) {
+                deleted.add(id);
+            }
+        }
+        assertEquals(ids(1, 2, 3), deleted);
+    }
+
+    @Test
     public void threadsWorkAgainAfterTheReturn() {
         archive.add(CHANNEL, DeletedArchive.WITH_CHAT, 7);
         archive.add(CHANNEL, false, 8);

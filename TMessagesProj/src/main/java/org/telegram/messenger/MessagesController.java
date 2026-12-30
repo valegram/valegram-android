@@ -9732,7 +9732,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
     protected void removeDeletedMessagesFromArray(final long dialogId, ArrayList<TLRPC.Message> messages) {
         int maxDeletedId = deletedHistory.get(dialogId, 0);
-        if (maxDeletedId == 0) {
+        if (maxDeletedId == 0 || DeletedArchive.of(currentAccount).isChatGone(dialogId)) {
             return;
         }
         for (int a = 0, N = messages.size(); a < N; a++) {
@@ -19889,7 +19889,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 if (objs != null) {
                     for (int i = 0; i < objs.size(); ++i) {
                         final MessageObject obj = objs.get(i);
-                        if (obj != null && obj.getId() > 0 && obj.getId() <= maxId && (topicId == 0 || MessageObject.getTopicId(currentAccount, obj.messageOwner, isForum(dialogId)) == topicId)) {
+                        if (obj != null && obj.getId() > 0 && obj.getId() <= maxId && !obj.isKeptDeleted() && (topicId == 0 || MessageObject.getTopicId(currentAccount, obj.messageOwner, isForum(dialogId)) == topicId)) {
                             obj.deleted = true;
                         }
                     }

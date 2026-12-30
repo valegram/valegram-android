@@ -24033,6 +24033,9 @@ public class ChatActivity extends BaseFragment implements
                 if (filterByTopic && MessageObject.getTopicId(currentAccount, obj.messageOwner, ChatObject.isForum(currentChat)) != clearedTopicId) {
                     continue;
                 }
+                if (args.length > 2 && obj.isKeptDeleted()) {
+                    continue;
+                }
                 messages.remove(b);
                 b--;
                 messagesDict[0].remove(mid);

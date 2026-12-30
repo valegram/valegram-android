@@ -17136,6 +17136,7 @@ public class MessagesStorage extends BaseController {
                 cursor.dispose();
                 cursor = null;
             }
+            found.removeIf(mid -> DeletedArchive.of(currentAccount).isDeletedForGood(dialogId, mid));
             ids.addAll(found);
             Collections.sort(ids);
         } catch (Exception e) {
@@ -17148,6 +17149,19 @@ public class MessagesStorage extends BaseController {
 
         ArrayList<Long> dialogsToUpdate = new ArrayList<>();
         final int chunkSize = 2000;
+        final ArrayList<Integer> kept = new ArrayList<>();
+        for (int a = 0; a < ids.size(); a += chunkSize) {
+            kept.addAll(keepDeletedMessages(dialogId, new ArrayList<>(ids.subList(a, Math.min(ids.size(), a + chunkSize)))).get(dialogId, new ArrayList<>()));
+        }
+        ids = DeletedArchive.remaining(ids, kept);
+        if (!kept.isEmpty()) {
+            AndroidUtilities.runOnUIThread(() -> {
+                final LongSparseArray<ArrayList<Integer>> deleted = new LongSparseArray<>(1);
+                deleted.put(dialogId, kept);
+                getNotificationsController().removeDeletedMessagesFromNotifications(deleted, false);
+                getNotificationCenter().postNotificationName(NotificationCenter.messagesKeptDeleted, dialogId, kept);
+            });
+        }
         for (int a = 0; a < ids.size(); a += chunkSize) {
             ArrayList<Long> updated = markMessagesAsDeletedInternal(dialogId, new ArrayList<>(ids.subList(a, Math.min(ids.size(), a + chunkSize))), true, 0, 0);
             if (updated != null) {
@@ -17161,11 +17175,11 @@ public class MessagesStorage extends BaseController {
 
         try {
             if (topicId != 0) {
-                database.executeFast(String.format(Locale.US, "DELETE FROM media_topics WHERE uid = %d AND topic_id = %d AND mid > 0 AND mid <= %d", dialogId, topicId, maxId)).stepThis().dispose();
+                database.executeFast(String.format(Locale.US, "DELETE FROM media_topics WHERE uid = %d AND topic_id = %d AND mid > 0 AND mid <= %d", dialogId, topicId, maxId) + DeletedArchive.exceptKept("media_topics")).stepThis().dispose();
             } else if (!ids.isEmpty()) {
                 // rows of messages that are cached only as shared media or as pinned ones
-                database.executeFast(String.format(Locale.US, "DELETE FROM media_v4 WHERE uid = %d AND mid > 0 AND mid <= %d", dialogId, maxId)).stepThis().dispose();
-                database.executeFast(String.format(Locale.US, "DELETE FROM media_topics WHERE uid = %d AND mid > 0 AND mid <= %d", dialogId, maxId)).stepThis().dispose();
+                database.executeFast(String.format(Locale.US, "DELETE FROM media_v4 WHERE uid = %d AND mid > 0 AND mid <= %d", dialogId, maxId) + DeletedArchive.exceptKept("media_v4")).stepThis().dispose();
+                database.executeFast(String.format(Locale.US, "DELETE FROM media_topics WHERE uid = %d AND mid > 0 AND mid <= %d", dialogId, maxId) + DeletedArchive.exceptKept("media_topics")).stepThis().dispose();
                 database.executeFast(String.format(Locale.US, "DELETE FROM chat_pinned_v2 WHERE uid = %d AND mid > 0 AND mid <= %d", dialogId, maxId)).stepThis().dispose();
                 int removedPinned = 0;
                 cursor = database.queryFinalized("SELECT changes()");
@@ -17190,8 +17204,8 @@ public class MessagesStorage extends BaseController {
                 }
             }
             if (resetUnread) {
-                // unread messages that were never cached are gone too: nothing newer than maxId is left
-                database.executeFast("UPDATE dialogs SET unread_count = 0, unread_count_i = 0 WHERE did = " + dialogId).stepThis().dispose();
+                // unread messages that were never cached are gone too: nothing newer than maxId is left but kept ones
+                database.executeFast("UPDATE dialogs SET unread_count = (SELECT COUNT(*) FROM messages_v2 WHERE uid = " + dialogId + " AND mid > 0 AND out = 0 AND read_state IN(0,2)), unread_count_i = 0 WHERE did = " + dialogId).stepThis().dispose();
                 resetAllUnreadCounters(false);
                 if (!dialogsToUpdate.contains(dialogId)) {
                     dialogsToUpdate.add(dialogId);
