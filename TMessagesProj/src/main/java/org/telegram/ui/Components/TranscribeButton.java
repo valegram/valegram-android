@@ -1108,7 +1108,7 @@ public class TranscribeButton {
      */
     private static void saveLocalTranscription(MessageObject messageObject, String text, int[] words) {
         final TLRPC.Message owner = messageObject.messageOwner;
-        if (TextUtils.isEmpty(text) || owner == null || owner.transcribed || !TextUtils.isEmpty(owner.message) || messageObject.scheduled || !messageObject.isVoice()) {
+        if (!org.telegram.ui.VoiceLive.VoiceLive.isSaveText() || TextUtils.isEmpty(text) || owner == null || owner.transcribed || !TextUtils.isEmpty(owner.message) || messageObject.scheduled || !messageObject.isVoice()) {
             return;
         }
         final int account = messageObject.currentAccount;

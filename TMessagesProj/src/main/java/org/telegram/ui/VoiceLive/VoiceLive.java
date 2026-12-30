@@ -38,11 +38,11 @@ public final class VoiceLive {
     }
 
     /** [VOICE-FIELD-SAVE] the paused field's checkbox: the voice is sent with its recognised text as the transcription
-     *  (on by default; the last choice is kept) */
+     *  (off by default; the last choice is kept) */
     public static final String SAVE_TEXT_KEY = "voice_field_save_text";
 
     public static boolean isSaveText() {
-        return MessagesController.getGlobalMainSettings().getBoolean(SAVE_TEXT_KEY, true);
+        return MessagesController.getGlobalMainSettings().getBoolean(SAVE_TEXT_KEY, false);
     }
 
     public static void setSaveText(boolean on) {
